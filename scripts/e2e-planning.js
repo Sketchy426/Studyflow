@@ -1339,6 +1339,315 @@ async function main() {
       check("[fixes] Delete all data also clears this device's settings", (await A.ev(`Object.keys(localStorage).filter((k) => k.startsWith("sfLocal.")).length`)) === 0 && (await A.ev(`document.documentElement.dataset.dark === undefined`)));
     });
 
+    await scenario("[final] the basics from the final checklist", async () => {
+      const section = async (name, fn) => {
+        try { await fn(); } catch (err) { check(`[final] ${name} (section threw)`, false, String(err.message).split("\n")[0]); }
+      };
+      const vis = (sel) => A.ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; })()`);
+      const todayIso = await A.ev("iso(new Date())");
+      const plusIso = (n) => A.ev(`plus(${n})`);
+      const baseClass = { id: 1, name: "Mathematics", teacher: "Period 1", icon: "M", grades: [], weights: {}, credits: 1 };
+      const seedData = (tasks = []) => ({ studyflowData: { v: 1, displayName: "", sessions: [], classes: [baseClass], tasks } });
+      const settingsTab = async (tab) => { await A.nav("settings"); await A.click(`[data-set-tab="${tab}"]`); };
+      const showMonthOf = async (day) => { for (let i = 0; i < 3 && !(await A.count(`.day[data-day="${day}"]`)); i++) await A.click("#nextMonth"); };
+
+      await section("every sidebar button opens its page", async () => {
+        const expected = {
+          school: { dashboard: "Dashboard", calendar: "Calendar", assignments: "Assignments", classes: "My Classes", grades: "Grade Tracker", notes: "Notes", flashcards: "Flashcards", study: "Planner", focus: "Focus Timer", assistant: "AI", settings: "Settings" },
+          work: { dashboard: "Dashboard", calendar: "Calendar", work: "Work", assistant: "AI", settings: "Settings" },
+          planning: { dashboard: "Hey there, planner!", plan: "Your plans", calendar: "Your calendar", checklists: "Checklists", budget: "Budget Planner", journal: "Your journal", assistant: "AI", settings: "Settings" },
+        };
+        await A.fresh(NEW, {});
+        for (const [mode, titles] of Object.entries(expected)) {
+          await A.click(`#wsSwitch [data-mode="${mode}"]`);
+          const buttons = await A.ev(`[...document.querySelectorAll(".nav[data-page]")].filter((b) => !b.hidden && b.getBoundingClientRect().height > 0).map((b) => [b.dataset.page, b.lastElementChild.textContent.trim()])`);
+          check(`[final] ${mode}: the sidebar has exactly the expected buttons`, same(buttons.map((b) => b[0]), Object.keys(titles)), JSON.stringify(buttons));
+          for (const [page, label] of buttons) {
+            await A.tap(`.nav[data-page="${page}"]`);
+            await sleep(100);
+            const state = await A.ev(`({ active: [...document.querySelectorAll(".page.active")].map((s) => s.id), navOn: [...document.querySelectorAll(".nav.active")].map((b) => b.dataset.page), title: document.querySelector("#pageTitle").textContent.trim() })`);
+            const shown = await vis(`#page-${page}`);
+            check(`[final] ${mode}: "${label}" opens its page`, same(state.active, [`page-${page}`]) && same(state.navOn, [page]) && shown && state.title === titles[page], JSON.stringify(state) + " visible=" + shown);
+          }
+        }
+      });
+
+      const addDay = await plusIso(0);
+      const editDay = await plusIso(1);
+      const T = { first: "Zebracorn essay", second: "Zebracorn essay edited", grade: "Zebracorn quiz", note: "Zebracorn note", memory: "Zebracorn day" };
+      let taskId = null;
+      const taskList = async () => { await A.nav("assignments"); return A.text("#assignmentList"); };
+
+      await section("add, reload, edit, delete and restore", async () => {
+        await A.fresh(NEW, {});
+        await A.nav("assignments");
+        await A.click("#addTask");
+        await A.setValue('#modalForm [name="title"]', T.first);
+        await A.setValue('#modalForm [name="due"]', addDay);
+        await A.setValue('#modalForm [name="points"]', "10");
+        await A.submit("#modalForm");
+        check("[final] a new assignment from the form is listed", (await A.texts("#assignmentList .item h4")).some((t) => t.includes(T.first)), await A.text("#assignmentList"));
+        taskId = (await A.ls("studyflowData")).tasks.find((t) => t.title === T.first)?.id;
+
+        await A.nav("grades");
+        await A.setValue("#calcClass", "1");
+        await A.setValue("#calcName", T.grade);
+        await A.setValue("#calcScore", "9");
+        await A.setValue("#calcTotal", "10");
+        await A.submit("#calcForm");
+        check("[final] a grade from the Grade Tracker calculator is listed", /Zebracorn quiz/.test(await A.text("#gradeRows")) && /Zebracorn quiz/.test(await A.text("#calcBody")), await A.text("#gradeRows"));
+
+        await A.nav("notes");
+        await A.click("#addNote");
+        await A.setValue('#noteForm [name="title"]', T.note);
+        await A.setValue('#noteForm [name="text"]', "Checklist note body");
+        await A.submit("#noteForm");
+        check("[final] a note is listed", same(await A.texts("#noteGrid .note-card b"), [T.note]), await A.text("#noteGrid"));
+
+        await A.click('#wsSwitch [data-mode="planning"]');
+        await A.nav("journal");
+        await A.saveMemory({ "#memoryTitle": T.memory, "#memoryText": "Journal body for the checklist" });
+        check("[final] DayDream: a journal entry is listed", /Zebracorn day/.test(await A.text("#memoryGrid")), await A.text("#memoryGrid"));
+
+        await A.reload();
+        await A.nav("journal");
+        check("[final] after reload the journal entry is still shown", /Zebracorn day/.test(await A.text("#memoryGrid")));
+        await A.click('#wsSwitch [data-mode="school"]');
+        check("[final] after reload the assignment is still shown", (await taskList()).includes(T.first));
+        await A.nav("grades");
+        check("[final] after reload the grade is still shown", /Zebracorn quiz/.test(await A.text("#gradeRows")));
+        await A.nav("notes");
+        check("[final] after reload the note is still shown", same(await A.texts("#noteGrid .note-card b"), [T.note]));
+
+        await A.nav("assignments");
+        await A.click(`[data-edit-task="${taskId}"]`);
+        await A.setValue('#modalForm [name="title"]', T.second);
+        await A.setValue('#modalForm [name="due"]', editDay);
+        await A.submit("#modalForm");
+        await A.reload();
+        await taskList();
+        const titles = (await A.texts("#assignmentList .item h4")).map((t) => t.replace("✓ ", ""));
+        check("[final] an edited title is shown after reload and the old title is gone", titles.includes(T.second) && !titles.includes(T.first), JSON.stringify(titles));
+        await A.click(`[data-edit-task="${taskId}"]`);
+        check("[final] the edited due date is still in the edit form after reload", (await A.value('#modalForm [name="due"]')) === editDay && (await A.value('#modalForm [name="title"]')) === T.second, await A.value('#modalForm [name="due"]'));
+        await A.submit("#modalForm");
+
+        await A.nav("assignments");
+        await A.click(`[data-delete="${taskId}"]`);
+        await A.click("#confirmYes");
+        check("[final] a deleted assignment leaves the list", !(await A.text("#assignmentList")).includes(T.second));
+        await settingsTab("data");
+        check("[final] Settings, Data, Recently deleted lists it", /Zebracorn essay edited/.test(await A.text("#trashList")), await A.text("#trashList"));
+        await A.click("#trashList [data-restore]");
+        check("[final] Restore brings the assignment back to the list", (await taskList()).includes(T.second));
+      });
+
+      await section("an assignment shows on the Calendar and the Dashboard", async () => {
+        await A.nav("calendar");
+        await showMonthOf(editDay);
+        const chips = await A.texts(`.day[data-day="${editDay}"] .chip`);
+        check("[final] the Calendar shows the assignment on its due day", chips.includes(T.second), JSON.stringify(chips));
+        await A.click(`.day[data-day="${editDay}"]`);
+        check("[final] picking that day lists the assignment", /Zebracorn essay edited/.test(await A.text("#calDay")), await A.text("#calDay"));
+        await A.nav("dashboard");
+        check("[final] the Dashboard lists the assignment", /Zebracorn essay edited/.test(await A.text("#dashboardTasks")), await A.text("#dashboardTasks"));
+      });
+
+      await section("search finds the assignment and the note", async () => {
+        await A.click("#searchOpen");
+        await A.setValue("#searchBox", "zebracorn");
+        const hits = await A.texts("#searchResults .search-hit b");
+        check("[final] search finds the assignment", hits.includes(T.second), JSON.stringify(hits));
+        check("[final] search finds the note", hits.includes(T.note), JSON.stringify(hits));
+        await A.press("Escape");
+      });
+
+      await section("backup, a first tap that deletes nothing, delete all, restore", async () => {
+        await A.ev(`localStorage.setItem("studyflowCloud", JSON.stringify({ uid: "u-secret-111", token: "cloud-token-222" })); localStorage.setItem("studyflowSchoologyApi", JSON.stringify({ token: "api-token-333", name: "Pat", lastSync: null }));`);
+        await settingsTab("data");
+        await A.ev(`window.__blobs = []; const o = URL.createObjectURL; URL.createObjectURL = (b) => { window.__blobs.push(b); return o.call(URL, b); }`);
+        await A.click("#backupDownload");
+        await sleep(300);
+        const text = await A.ev(`window.__blobs.length ? window.__blobs[window.__blobs.length - 1].text() : ""`);
+        const backup = (() => { try { return JSON.parse(text); } catch { return null; } })();
+        const body = backup ? JSON.stringify(backup.data) : "";
+        check("[final] the backup file is a StudyFlow backup holding the assignment, grade, note and journal entry", !!backup && backup.app === "StudyFlow" && body.includes(T.second) && body.includes(T.grade) && body.includes(T.note) && body.includes(T.memory), text.slice(0, 200));
+        check("[final] the backup has no studyflowCloud and no studyflowSchoologyApi key or value", !!backup && !/studyflowCloud|studyflowSchoologyApi|u-secret-111|cloud-token-222|api-token-333/.test(text), text.slice(0, 200));
+
+        await A.click("#resetAll");
+        const armed = await A.text("#resetAll");
+        check("[final] the first tap on Delete all data asks for a second tap and deletes nothing", /again/i.test(armed) && (await A.ls("studyflowData")).tasks.some((t) => t.title === T.second) && (await A.ls("studyflowNotes")).length === 1, armed);
+        await A.click("#resetAll");
+        await sleep(2800);
+        await A.ready();
+        const left = await A.ev(`localStorage.getItem("studyflowData") || ""`);
+        check("[final] the second tap deletes everything", !left.includes(T.second) && !left.includes(T.grade) && (await A.ev(`localStorage.getItem("studyflowNotes")`)) === null && (await A.ev(`localStorage.getItem("studyflowMemories")`)) === null, left.slice(0, 160));
+
+        await A.click('#wsSwitch [data-mode="school"]');
+        await settingsTab("data");
+        await A.ev(`(() => { const t = document.querySelector("#backupText"); t.closest("details").open = true; t.value = ${JSON.stringify(text)}; })()`);
+        await A.click("#backupPaste");
+        await A.click('#restoreConfirm [data-restore="yes"]');
+        await sleep(3000);
+        await A.ready();
+        await A.click('#wsSwitch [data-mode="school"]');
+        check("[final] after restoring, the assignment is back", (await taskList()).includes(T.second));
+        await A.nav("grades");
+        check("[final] after restoring, the grade is back", /Zebracorn quiz/.test(await A.text("#gradeRows")));
+        await A.nav("notes");
+        check("[final] after restoring, the note is back", same(await A.texts("#noteGrid .note-card b"), [T.note]));
+        await A.click('#wsSwitch [data-mode="planning"]');
+        await A.nav("journal");
+        check("[final] after restoring, the journal entry is back", /Zebracorn day/.test(await A.text("#memoryGrid")));
+      });
+
+      await section("the served page holds no secret", async () => {
+        const html = await (await fetch(NEW)).text();
+        check("[final] the served index.html has no sk-ant", !html.includes("sk-ant"));
+        check("[final] the served index.html has no ANTHROPIC_API_KEY name or value", !/ANTHROPIC_API_KEY/i.test(html));
+        const keyLike = [...html.matchAll(/\b(?:sk|pk|rk)[-_][A-Za-z0-9_-]{16,}|xox[bap]-[A-Za-z0-9-]{10,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{30,}|ya29\.[0-9A-Za-z_-]{20,}|eyJ[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----/g)];
+        const inFirebase = (m) => /FIREBASE_CONFIG\s*=\s*\{[^}]*apiKey\s*:\s*['"]$/.test(html.slice(Math.max(0, m.index - 200), m.index)) && /^AIza/.test(m[0]);
+        check("[final] the only key-like string is the public Firebase web config", keyLike.length === 1 && inFirebase(keyLike[0]), JSON.stringify(keyLike.map((m) => m[0].slice(0, 12) + "..")));
+      });
+
+      await section("Assignments filters change which rows show", async () => {
+        const [d1, d5, d20] = [await plusIso(1), await plusIso(5), await plusIso(20)];
+        const mk = (id, title, type, due, priority, done) => ({ id, title, classId: 1, type, due, points: "", priority, done });
+        await A.fresh(NEW, seedData([mk(5001, "F alpha", "Homework", todayIso, "High", false), mk(5002, "F beta", "Test", d5, "Low", false), mk(5003, "F gamma", "Project", d20, "Medium", true), mk(5004, "F delta", "Project", d1, "Medium", false)]));
+        await A.nav("assignments");
+        const rows = async () => (await A.texts("#assignmentList .item h4")).map((t) => t.replace("✓ ", "")).sort();
+        const pick = async (sel, v) => { await A.setValue(sel, v); await sleep(100); };
+        const reset = async () => { for (const [s, v] of [["#dueFilter", "all"], ["#statusFilter", "all"], ["#priorityFilter", "all"], ["#typeFilter", "all"]]) await pick(s, v); };
+        check("[final] the default shows what is due in the next 7 days", same(await rows(), ["F alpha", "F beta", "F delta"]), JSON.stringify(await rows()));
+        await pick("#dueFilter", "0");
+        check("[final] due filter: Due today", same(await rows(), ["F alpha"]), JSON.stringify(await rows()));
+        await pick("#dueFilter", "30");
+        check("[final] due filter: next 30 days adds the later assignment", same(await rows(), ["F alpha", "F beta", "F delta", "F gamma"]), JSON.stringify(await rows()));
+        await reset();
+        await pick("#statusFilter", "done");
+        check("[final] status filter: Completed", same(await rows(), ["F gamma"]), JSON.stringify(await rows()));
+        await pick("#statusFilter", "todo");
+        check("[final] status filter: To do", same(await rows(), ["F alpha", "F beta", "F delta"]), JSON.stringify(await rows()));
+        await reset();
+        await pick("#priorityFilter", "High");
+        check("[final] priority filter: High", same(await rows(), ["F alpha"]), JSON.stringify(await rows()));
+        await pick("#priorityFilter", "Low");
+        check("[final] priority filter: Low", same(await rows(), ["F beta"]), JSON.stringify(await rows()));
+        await reset();
+        await pick("#typeFilter", "Test");
+        check("[final] type filter: Test", same(await rows(), ["F beta"]), JSON.stringify(await rows()));
+        await pick("#typeFilter", "Homework");
+        check("[final] type filter: Homework", same(await rows(), ["F alpha"]), JSON.stringify(await rows()));
+      });
+
+      await section("reminders create a notification", async () => {
+        await A.fresh(NEW, {});
+        await A.ev(`(() => { window.__notes = []; class Stub { constructor(title, opts) { window.__notes.push([title, opts && opts.body]); } static requestPermission() { return Promise.resolve("granted"); } } Stub.permission = "granted"; Object.defineProperty(window, "Notification", { configurable: true, writable: true, value: Stub }); })()`);
+        await settingsTab("features");
+        await A.click("#rmOn");
+        await sleep(300);
+        check("[final] turning reminders on shows them as On with their options", (await A.text("#rmState")) === "On" && (await vis("#rmOpts")), await A.text("#rmState"));
+        await A.click("#rmTest");
+        await sleep(400);
+        const notes = await A.ev("window.__notes");
+        check("[final] the test button creates a notification", notes.some((n) => /StudyFlow reminders are on/.test(n[0])), JSON.stringify(notes));
+      });
+
+      await section("a different design changes a color and stays after reload", async () => {
+        await A.fresh(NEW, {});
+        await settingsTab("appearance");
+        const paint = () => A.ev(`(() => { const s = getComputedStyle(document.documentElement); return [getComputedStyle(document.body).backgroundImage, s.getPropertyValue("--blue").trim(), s.getPropertyValue("--page-bg").trim()].join("|"); })()`);
+        const before = await paint();
+        const presets = await A.count("#colorPresets [data-preset]");
+        let picked = -1;
+        for (let i = 0; i < presets && picked < 0; i++) {
+          await A.click(`#colorPresets [data-preset="${i}"]`);
+          if ((await paint()) !== before) picked = i;
+        }
+        const after = await paint();
+        check("[final] choosing another design changes the page's computed colors", presets > 1 && picked >= 0 && after !== before, `${presets} presets; ${before} -> ${after}`);
+        await A.reload();
+        check("[final] the chosen design is still applied after reload", (await paint()) === after, `${await paint()} vs ${after}`);
+        await settingsTab("appearance");
+        const light = await A.ev(`getComputedStyle(document.documentElement).getPropertyValue("--card-solid").trim()`);
+        await A.click('#lookSeg [data-look="dark"]');
+        const dark = await A.ev(`getComputedStyle(document.documentElement).getPropertyValue("--card-solid").trim()`);
+        await A.reload();
+        check("[final] Dark changes the card color and is still on after reload", dark !== light && (await A.ev(`getComputedStyle(document.documentElement).getPropertyValue("--card-solid").trim()`)) === dark, `${light} -> ${dark}`);
+      });
+
+      await section("school connections: errors are clear and Disconnect works", async () => {
+        const old = await plusIso(2);
+        const tasks = [{ id: 6001, title: "Keep me", classId: 1, type: "Homework", due: old, points: "", priority: "Medium", done: false }];
+        await A.fresh(NEW, seedData(tasks));
+        await settingsTab("school");
+        for (const id of ["gcDisconnect", "saDisconnect", "scDisconnect"]) {
+          check(`[final] #${id} exists in the page and is hidden until connected`, (await A.count(`#${id}`)) === 1 && !(await vis(`#${id}`)));
+        }
+        const before = JSON.stringify((await A.ls("studyflowData")).tasks);
+        await A.ev(`window.fetch = () => Promise.reject(new TypeError("Failed to fetch"))`);
+        await A.ev(`document.querySelector("#scFeed").focus()`);
+        await A.setValue("#scFeed", "webcal://school.schoology.com/calendar/feed/ical/1234567/abcdef0123456789/ical.ics");
+        await A.click("#scConnect");
+        await sleep(500);
+        const status = await A.text("#scStatus");
+        check("[final] a failed Schoology connection shows a clear error in the status line", /Couldn.t reach your Schoology relay/.test(status) && /unchanged/.test(status), status);
+        check("[final] saved assignments are unchanged after the failed connection", JSON.stringify((await A.ls("studyflowData")).tasks) === before);
+        check("[final] the Schoology Disconnect control is now visible", await vis("#scDisconnect"));
+        await A.click("#scDisconnect");
+        check("[final] pressing Schoology Disconnect clears the connection and says so", (await A.ls("studyflowSchoology")).connected === false && /Disconnected/.test(await A.text("#scStatus")) && !(await vis("#scDisconnect")), await A.text("#scStatus"));
+        check("[final] assignments are still unchanged after disconnecting", JSON.stringify((await A.ls("studyflowData")).tasks) === before);
+
+        await A.ev(`localStorage.setItem("studyflowSchoologyApi", JSON.stringify({ token: "t-1", name: "Pat", lastSync: null }))`);
+        await A.reload();
+        await settingsTab("school");
+        check("[final] a saved Schoology API connection shows its Disconnect control", await vis("#saDisconnect"));
+        await A.click("#saDisconnect");
+        check("[final] pressing Schoology API Disconnect clears the saved key and says so", (await A.ev(`localStorage.getItem("studyflowSchoologyApi")`)) === null && /Disconnected/.test(await A.text("#saStatus")) && !(await vis("#saDisconnect")), await A.text("#saStatus"));
+
+        await A.ev(`localStorage.setItem("studyflowClassroom", JSON.stringify({ clientId: "1234-abc.apps.googleusercontent.com", connected: true, lastSync: null }))`);
+        await A.reload();
+        await settingsTab("school");
+        check("[final] a saved Google Classroom connection shows its Disconnect control", await vis("#gcDisconnect"));
+        await A.click("#gcDisconnect");
+        check("[final] pressing Google Classroom Disconnect clears the connection and says so", (await A.ls("studyflowClassroom")).connected === false && /Disconnected/.test(await A.text("#gcStatus")) && !(await vis("#gcDisconnect")), await A.text("#gcStatus"));
+      });
+
+      await section("empty pages explain themselves", async () => {
+        await A.fresh(NEW, { studyflowData: { v: 1, displayName: "", sessions: [], classes: [], tasks: [] } });
+        const areas = {
+          school: { dashboard: ["#dashboardTasks", "#dashboardClasses"], calendar: ["#calDay"], assignments: ["#assignmentList"], classes: ["#classGrid"], grades: ["#gradeCards", "#barsBody", "#linesBody", "#calcBody", "#gpaRows", "#gradeRows"], notes: ["#noteGrid"], flashcards: ["#deckGrid"], study: ["#studyList"], focus: ["#page-focus"], assistant: ["#page-assistant"], settings: ["#page-settings"] },
+          work: { dashboard: ["#dashWorkList"], calendar: ["#calDay"], work: ["#shiftList", "#jobList", "#workTodoList"], assistant: ["#page-assistant"], settings: ["#page-settings"] },
+          planning: { dashboard: ["#dashMemories", "#dashPlanGrid"], plan: ["#planGrid"], calendar: ["#calDay"], checklists: ["#page-checklists"], budget: ["#budgetPage"], journal: ["#memoryGrid"], assistant: ["#page-assistant"], settings: ["#page-settings"] },
+        };
+        for (const [mode, pages] of Object.entries(areas)) {
+          await A.click(`#wsSwitch [data-mode="${mode}"]`);
+          for (const [page, sels] of Object.entries(pages)) {
+            await A.nav(page);
+            const blank = [];
+            for (const sel of sels) {
+              const r = await A.ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return "missing"; const b = e.getBoundingClientRect(); const t = e.innerText.replace(/\\s+/g, " ").trim(); return b.height > 0 && t.length >= 8 ? "ok" : "blank (height " + Math.round(b.height) + ", text " + JSON.stringify(t) + ")"; })()`);
+              if (r !== "ok") blank.push(sel + ": " + r);
+            }
+            check(`[final] empty ${mode}/${page}: every main area shows a message or controls`, blank.length === 0, blank.join("; "));
+          }
+        }
+      });
+
+      await section("the game room opens after five clicks on the logo", async () => {
+        await A.fresh(NEW, {});
+        for (let i = 0; i < 5; i++) await A.click("#hat");
+        await sleep(300);
+        check("[final] five clicks on the logo open the game room", (await A.ev(`document.querySelector("#page-secret").classList.contains("active")`)) && (await vis("#page-secret")));
+        const games = await A.ev(`[...document.querySelectorAll(".game-tabs [data-game]")].map((b) => [b.dataset.game, b.textContent.trim()])`);
+        check("[final] the game room shows three games", games.length === 3 && same(games.map((g) => g[0]), ["clicker", "wordle", "typing"]), JSON.stringify(games));
+        for (const [g] of games) {
+          await A.click(`.game-tabs [data-game="${g}"]`);
+          check(`[final] the ${g} game opens`, (await vis(`#game-${g}`)), g);
+        }
+      });
+    });
+
     await scenario("[help] about, questions and a report in Settings", async () => {
       await A.fresh(NEW, {});
       await A.nav("settings");
