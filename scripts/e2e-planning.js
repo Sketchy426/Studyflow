@@ -1252,6 +1252,38 @@ async function main() {
       check("[fixes] Delete all data also clears this device's settings", (await A.ev(`Object.keys(localStorage).filter((k) => k.startsWith("sfLocal.")).length`)) === 0 && (await A.ev(`document.documentElement.dataset.dark === undefined`)));
     });
 
+    await scenario("[help] about, questions and a report in Settings", async () => {
+      await A.fresh(NEW, {});
+      await A.nav("settings");
+      await A.click('[data-set-tab="app"]');
+      const vis = (sel) => A.ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; })()`);
+      check("[help] the Help tab shows About, questions and the report form", (await A.text("#setTab-app")) === "Help" && (await vis("#aboutCard")) && (await vis("#faqCard")) && (await vis("#fbCard")) && /planner for school, work/.test(await A.text("#aboutCard")));
+      const qs = await A.texts("#faqCard summary");
+      check("[help] twelve questions, each with an answer that opens", qs.length === 12 && (await A.ev(`[...document.querySelectorAll("#faqCard details")].every((d) => !d.open && d.querySelector("p").textContent.length > 40)`)), JSON.stringify(qs));
+      await A.click("#faqCard details:nth-of-type(4) summary");
+      check("[help] opening a question shows its answer", (await A.ev(`document.querySelector("#faqCard details:nth-of-type(4)").open`)) && (await vis("#faqCard details:nth-of-type(4) p")) && /30 days/.test(await A.text("#faqCard details:nth-of-type(4) p")));
+      await A.click('#faqCard details:nth-of-type(4) [data-set-tab="data"]');
+      check("[help] the answer's button opens the Data tab", (await vis("#trashList")) && (await vis("#faqCard")) === false);
+      await A.click('[data-set-tab="app"]');
+      await A.ev(`(() => { window.__opened = []; window.open = (...a) => { window.__opened.push(a); return null; }; window.__copied = []; Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (t) => { window.__copied.push(t); return Promise.resolve(); } } }); })()`);
+      await A.click("#fbOpen");
+      check("[help] an empty report is not sent and says why", same(await A.ev("window.__opened"), []) && (await A.text("#fbStatus")) === "Write your message first.");
+      await A.setValue("#fbText", "The calendar shows the wrong month\nafter I press next & back");
+      await A.click("#fbOpen");
+      const opened = await A.ev("window.__opened");
+      const u = opened.length === 1 ? new URL(opened[0][0]) : null;
+      check("[help] the report opens a new GitHub issue with the message and device details, and no saved work", !!u && u.origin + u.pathname === "https://github.com/Sketchy426/Studyflow/issues/new" && u.searchParams.get("title") === "Bug: The calendar shows the wrong month" && u.searchParams.get("body").startsWith("The calendar shows the wrong month\nafter I press next & back\n\n---\nWorkspace: School\nWindow: ") && /Browser: Mozilla/.test(u.searchParams.get("body")) && opened[0][1] === "_blank" && /noopener/.test(opened[0][2]), JSON.stringify(opened));
+      check("[help] the student sees the details that are sent", /^Workspace: School\nWindow: \d+ x \d+\nInstalled app: no\nBrowser: /.test(await A.text("#fbInfo")), await A.text("#fbInfo"));
+      await A.click("#fbCopy");
+      await sleep(50);
+      check("[help] Copy report puts the same text on the clipboard", same(await A.ev("window.__copied"), [u ? u.searchParams.get("body") : ""]) && /Copied/.test(await A.text("#fbStatus")));
+      await A.click('#wsSwitch [data-mode="planning"]');
+      await A.nav("settings");
+      await A.click('[data-set-tab="app"]');
+      check("[help] the details follow the workspace", /^Workspace: DayDream\n/.test(await A.text("#fbInfo")), await A.text("#fbInfo"));
+      if (SHOTS) { await A.shot(path.join(SHOTS, "help-1280.png"), 1280, 900); await A.shot(path.join(SHOTS, "help-393.png"), 393, 852); }
+    });
+
     await scenario("[shell] grouped sidebar and a workspace switcher", async () => {
       const groups = () => A.ev(`[...document.querySelector("#nav").children].filter((el) => !el.hidden && el.getBoundingClientRect().height > 0).map((el) => el.matches(".nav[data-page]") ? el.lastElementChild.textContent : "?" + el.className + ":" + el.textContent)`);
       await A.fresh(NEW, {});
