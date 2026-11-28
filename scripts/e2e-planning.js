@@ -528,10 +528,15 @@ async function main() {
         const local = ["studyflowData", "studyflowProbe", "studyflowGone"];
         const oldCopy = sfSync.plan(local, { data: { studyflowData: "{}" } }, keys);
         const newCopy = sfSync.plan(local, { data: { studyflowData: "{}" }, schema: 2 }, keys);
+        const later = new Map([["studyflowProbe", 3]]);
+        const stale = sfSync.plan(local, { data: { studyflowData: "{}" }, schema: 2 }, later);
+        const current = sfSync.plan(local, { data: { studyflowData: "{}" }, schema: 3 }, later);
+        const schemaNow = sfSync.SCHEMA === Math.max(2, ...sfKeys.values());
         const size = sfSync.size({ studyflowData: "x".repeat(10), studyflowNotes: "é".repeat(500) });
         localStorage.removeItem("studyflowProbe");
-        return { pref: devPref.get("probe", null), prefKey: Object.keys(localStorage).filter((k) => /probe/i.test(k)), untouched, merged, broken, oldCopy, newCopy, size, registered: sfKeys.has("studyflowProbe") };
+        return { stale, current, schemaNow, pref: devPref.get("probe", null), prefKey: Object.keys(localStorage).filter((k) => /probe/i.test(k)), untouched, merged, broken, oldCopy, newCopy, size, registered: sfKeys.has("studyflowProbe") };
       })()`);
+      check("[safety] a copy saved by a build older than a collection cannot delete it, and a current copy can", same(r.stale, { remove: ["studyflowGone"], kept: ["studyflowProbe"] }) && same(r.current, { remove: ["studyflowProbe", "studyflowGone"], kept: [] }) && r.schemaNow === true, JSON.stringify([r.stale, r.current, r.schemaNow]));
       check("[safety] a device setting is saved outside the synced and backed-up keys", r.pref && r.pref.on === true && same(r.prefKey, ["sfLocal.probe"]), JSON.stringify(r.prefKey));
       check("[safety] a new collection writes nothing until something is added", r.untouched && r.registered);
       check("[safety] saving keeps what another tab added in between", same(r.merged, ["a", "from another tab", "c"]), JSON.stringify(r.merged));
@@ -659,7 +664,7 @@ async function main() {
       await A.nav("assignments");
       await A.ev(`(() => { const s = document.querySelector("#dueFilter"); s.value = "all"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
       await A.click("#addTask");
-      check("[task] the form has the new fields", same(await A.ev(`[...document.querySelectorAll("#modalFields [name]")].map((e) => e.name)`), ["title", "classId", "type", "priority", "points", "due", "time", "earned", "notes", "link"]));
+      check("[task] the form has the new fields", same(await A.ev(`[...document.querySelectorAll("#modalFields [name]")].map((e) => e.name)`), ["title", "classId", "type", "priority", "points", "due", "time", "earned", "est", "repeat", "notes", "link"]));
       for (const [n, v] of Object.entries({ title: "Morning sheet", points: "10", due: day(1), time: "09:30", earned: "8", notes: "Pages 4 to 6, see https://example.com/help", link: "https://example.com/sheet" })) await A.setValue(`#modalForm [name="${n}"]`, v);
       await A.ev(`document.querySelector('#modalForm [name="priority"]').value = "High"`);
       await A.submit("#modalForm");
@@ -704,6 +709,88 @@ async function main() {
       check("[task] phone: the details panel fits the screen", await A.ev(`(() => { const r = document.querySelector("#detailsBg .modal").getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1 && document.documentElement.scrollWidth <= innerWidth; })()`));
       if (SHOTS) await A.shot(path.join(SHOTS, "task-details-393.png"), 393, 852);
       await A.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+    });
+
+    await scenario("[more] assignments: class filter, time needed, repeats, duplicate, archive, status", async () => {
+      const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+      const T = (id, title, o) => ({ id, title, classId: 2001, type: "Homework", due: day(1), points: "", priority: "Medium", done: false, ...o });
+      await A.fresh(NEW, { studyflowData: { v: 1, displayName: "", sessions: [], classes: [{ id: 2001, name: "Math", teacher: "", icon: "M", grades: [], weights: {}, credits: 1 }, { id: 2002, name: "Art", teacher: "", icon: "A", grades: [], weights: {}, credits: 1 }],
+        tasks: [T(4001, "Imported lab", { source: "classroom", gcId: "g1", desc: "From class", url: "https://classroom.google.com/x", detailFrom: "api", earned: 5, subs: [{ id: "a", title: "Read", done: true }, { id: "b", title: "Write", done: false }, { id: "c", title: "Check", done: false }, { id: "d", title: "Send", done: false }] }),
+          T(4002, "Sketch", { classId: 2002, due: day(3) }), T(4003, "Far sheet", { due: day(5) }), T(4004, "Old daily", { due: day(-10), repeat: "daily" }), T(4005, "Weekly quiz", { due: day(0), repeat: "weekly", est: 45, notes: "Ch 3", subs: [{ id: "x", title: "Review", done: true }] }), T(4006, "Finished", { done: true })] } });
+      await A.nav("assignments");
+      const setSel = (sel, v) => A.ev(`(() => { const s = document.querySelector(${JSON.stringify(sel)}); s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+      await setSel("#dueFilter", "all");
+      const titles = () => A.texts("#assignmentList .item .task-open");
+      const tags = (title) => A.ev(`[...[...document.querySelectorAll("#assignmentList .item, #overdueBox .item")].find((r) => r.querySelector(".task-open").textContent === ${JSON.stringify(title)}).querySelectorAll(".tag")].map((t) => t.textContent)`);
+      check("[more] the class filter lists the classes", same(await A.texts("#classFilter option"), ["All classes", "Math", "Art"]));
+      await setSel("#classFilter", "2002");
+      check("[more] choosing a class shows only its work", same(await titles(), ["Sketch"]), JSON.stringify(await titles()));
+      await setSel("#classFilter", "all");
+      check("[more] status tags: due soon within three days, none later, completed when done, overdue when late", (await tags("Sketch")).includes("Due soon") && !(await tags("Far sheet")).some((t) => /soon|Tomorrow|Overdue/.test(t)) && (await tags("Finished")).includes("Completed") && (await tags("Old daily")).includes("Overdue") && (await tags("Weekly quiz")).includes("Due today"), JSON.stringify([await tags("Sketch"), await tags("Far sheet"), await tags("Finished"), await tags("Old daily")]));
+      const bar = await A.ev(`(() => { const r = [...document.querySelectorAll("#assignmentList .item")].find((r) => r.textContent.includes("Imported lab")); const b = r.querySelector(".steps-bar"), i = b.querySelector("i"); return [b.getAttribute("aria-label"), Math.round(i.getBoundingClientRect().width / b.getBoundingClientRect().width * 100)]; })()`);
+      check("[more] a row with steps shows a progress bar a quarter full", same(bar, ["1 of 4 steps done", 25]), JSON.stringify(bar));
+      check("[more] the row shows the time needed and that it repeats", /about 45 minutes · repeats every week/.test(await A.text("#assignmentList")), "");
+
+      await A.click('[data-toggle="4005"]');
+      let data = (await A.ls("studyflowData")).tasks;
+      const next = data.find((t) => t.title === "Weekly quiz" && !t.done);
+      check("[more] finishing a weekly assignment adds the next one a week later with its settings and unticked steps", !!next && next.due === day(7) && next.repeat === "weekly" && next.est === 45 && next.notes === "Ch 3" && same(next.subs, [{ id: "x", title: "Review", done: false }]) && data.find((t) => t.id === 4005).nextId === next.id && next.earned === undefined, JSON.stringify(next));
+      await A.click('[data-toggle="4005"]');
+      await A.click('[data-toggle="4005"]');
+      await A.reload();
+      data = (await A.ls("studyflowData")).tasks;
+      check("[more] reopening and finishing it again, and reloading, does not add another", data.filter((t) => t.title === "Weekly quiz").length === 2, JSON.stringify(data.map((t) => t.title)));
+      await A.nav("assignments");
+      await setSel("#dueFilter", "all");
+      await A.click('[data-toggle="4004"]');
+      data = (await A.ls("studyflowData")).tasks;
+      check("[more] a daily assignment finished ten days late continues from today, not in the past", data.filter((t) => t.title === "Old daily" && !t.done).map((t) => t.due).join() === day(0), JSON.stringify(data.filter((t) => t.title === "Old daily")));
+
+      await A.click('[data-details="4001"]');
+      await A.click("#tdDup");
+      check("[more] Duplicate opens the copy in the edit form", (await A.text("#modalTitle")) === "Edit assignment" && (await A.value('#modalForm [name="title"]')) === "Imported lab (copy)");
+      await A.setValue('#modalForm [name="title"]', "Lab, second try");
+      await A.submit("#modalForm");
+      data = (await A.ls("studyflowData")).tasks;
+      const copy = data.find((t) => t.title === "Lab, second try");
+      check("[more] the copy is the student's own: no school link, no score, steps unticked, and the original is untouched", !!copy && copy.id !== 4001 && ["source", "gcId", "desc", "url", "detailFrom", "earned", "nextId"].every((k) => !(k in copy)) && copy.subs.length === 4 && copy.subs.every((x) => !x.done) && data.find((t) => t.id === 4001).gcId === "g1" && data.find((t) => t.id === 4001).subs[0].done === true, JSON.stringify(copy));
+      await A.click('[data-edit-task="4001"]');
+      check("[more] imported work cannot be set to repeat", (await A.ev(`document.querySelector('#modalForm [name="repeat"]').disabled`)) === true);
+      await A.click("#cancel");
+
+      const todoBefore = await A.text("#statTodo");
+      await A.click('[data-details="4003"]');
+      check("[more] the details panel offers Archive", (await A.text("#tdArch")) === "Archive");
+      await A.click("#tdArch");
+      check("[more] an archived assignment leaves the list", !(await titles()).includes("Far sheet"), JSON.stringify(await titles()));
+      await setSel("#statusFilter", "done");
+      check("[more] it is not listed as completed either", !(await titles()).includes("Far sheet"));
+      await setSel("#statusFilter", "archived");
+      check("[more] the Archived filter shows it with an Archived tag and Unarchive", same(await titles(), ["Far sheet"]) && (await tags("Far sheet")).includes("Archived") && (await A.count('[data-unarchive="4003"]')) === 1 && (await A.count('#assignmentList [data-toggle="4003"]')) === 0, JSON.stringify(await titles()));
+      await A.nav("calendar");
+      check("[more] it is off the calendar", !(await A.text("#calendarGrid")).includes("Far sheet"));
+      await A.nav("dashboard");
+      check("[more] it is off the dashboard and no longer counted as to do", !(await A.text("#page-dashboard")).includes("Far sheet") && +(await A.text("#statTodo")) === +todoBefore - 1, await A.text("#statTodo"));
+      check("[more] search does not return it", (await A.ev(`window.sfSearch("Far sheet").length`)) === 0);
+      await A.reload();
+      await A.nav("assignments");
+      await setSel("#dueFilter", "all");
+      await setSel("#statusFilter", "archived");
+      await A.click('[data-unarchive="4003"]');
+      await setSel("#statusFilter", "todo");
+      check("[more] Unarchive after a reload puts it back as not done", (await titles()).includes("Far sheet") && (await A.ls("studyflowData")).tasks.find((t) => t.id === 4003).done === false && !("archived" in (await A.ls("studyflowData")).tasks.find((t) => t.id === 4003)));
+      await setSel("#statusFilter", "all");
+      await A.click('[data-details="4006"]');
+      await A.click("#tdArch");
+      await setSel("#statusFilter", "archived");
+      await A.click('[data-unarchive="4006"]');
+      check("[more] a finished assignment comes back finished", (await A.ls("studyflowData")).tasks.find((t) => t.id === 4006).done === true);
+      const nextId = (await A.ls("studyflowData")).tasks.find((t) => t.title === "Old daily" && !t.done).id;
+      await setSel("#statusFilter", "all");
+      await A.click(`[data-details="${nextId}"]`);
+      await A.click("#tdArch");
+      check("[more] archiving a repeating assignment does not add the next one", (await A.ls("studyflowData")).tasks.filter((t) => t.title === "Old daily").length === 2);
+      if (SHOTS) { await setSel("#statusFilter", "all"); await A.shot(path.join(SHOTS, "assignments-more-1280.png"), 1280, 900); await A.shot(path.join(SHOTS, "assignments-more-393.png"), 393, 852); }
     });
 
     await scenario("[class] classes have a color, a goal and a detail view", async () => {
