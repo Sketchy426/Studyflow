@@ -793,6 +793,64 @@ async function main() {
       if (SHOTS) { await setSel("#statusFilter", "all"); await A.shot(path.join(SHOTS, "assignments-more-1280.png"), 1280, 900); await A.shot(path.join(SHOTS, "assignments-more-393.png"), 393, 852); }
     });
 
+    await scenario("[dash2] daily goals, study chart, more quick adds, and a dashboard you can arrange", async () => {
+      const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+      const T = (id, title, o) => ({ id, title, classId: 2001, type: "Homework", due: day(4), points: "", priority: "Medium", done: false, ...o });
+      await A.fresh(NEW, { studyflowData: { v: 1, displayName: "", sessions: [], classes: [{ id: 2001, name: "Math", teacher: "", icon: "M", grades: [], weights: {}, credits: 1 }], tasks: [T(1, "A", { done: true }), T(2, "B", { done: true }), T(3, "C", { done: true, archived: 5, wasDone: false }), T(4, "D")] },
+        studyflowFocus: { [day(0)]: 40, [day(-2)]: 20, [day(-9)]: 99 }, studyflowStudyGoal: { minutes: 120 },
+        studyflowGoals: { [day(-3)]: [{ id: "o1", text: "Old unfinished", done: false }, { id: "o2", text: "Old finished", done: true }], [day(-90)]: [{ id: "x", text: "Ancient", done: false }] } });
+      const order = () => A.ev(`[...document.querySelector("#page-dashboard").children].filter((e) => ["dashStats","dashNext","dashGoals","dashColumns","dashMore","dashChart"].includes(e.id)).map((e) => e.id.slice(4) + (getComputedStyle(e).display === "none" ? "-" : ""))`);
+      check("[dash2] the usual order of sections", same(await order(), ["Stats", "Next", "Goals", "Columns", "More", "Chart"]), JSON.stringify(await order()));
+      const bars = await A.ev(`[...document.querySelectorAll("#dashChart .bar")].map((b) => b.firstElementChild.textContent)`);
+      check("[dash2] the chart shows the last seven days of focus minutes", same(bars, ["", "", "", "", "20", "", "40"]), JSON.stringify(bars));
+      check("[dash2] it counts completed assignments without archived ones, and shows the weekly goal", (await A.text("#chartDone")) === "2" && /of 2h 0m/.test(await A.text("#chartGoal")), (await A.text("#chartDone")) + " " + (await A.text("#chartGoal")));
+      check("[dash2] an empty day explains daily goals and offers the unfinished one from last time", /No goals yet today/.test(await A.text("#dashGoals")) && (await A.text("#goalCarry")) === "Bring over 1 unfinished from last time");
+      await A.click("#goalCarry");
+      for (const g of ["Finish lab <b>", "Read ch. 4"]) { await A.setValue("#goalInput", g); await A.submit("#goalAdd"); }
+      await A.click('#dashGoals .sub:nth-child(2) input');
+      const goals = () => A.ev(`[...document.querySelectorAll("#dashGoals .sub")].map((s) => [s.querySelector("span").textContent, s.querySelector("input").checked])`);
+      check("[dash2] goals are added as plain text and ticked", same(await goals(), [["Old unfinished", false], ["Finish lab <b>", true], ["Read ch. 4", false]]) && (await A.text("#goalCount")) === "1 of 3 done" && (await A.count("#goalCarry")) === 0, JSON.stringify(await goals()));
+      await A.reload();
+      const saved = await A.ls("studyflowGoals");
+      check("[dash2] goals survive a reload, and days older than 60 days are dropped", same(await goals(), [["Old unfinished", false], ["Finish lab <b>", true], ["Read ch. 4", false]]) && !(day(-90) in saved) && saved[day(-3)].find((g) => g.id === "o1").moved === true, JSON.stringify(Object.keys(saved)));
+      for (const g of ["Four", "Five"]) { await A.setValue("#goalInput", g); await A.submit("#goalAdd"); }
+      check("[dash2] five goals is the limit", (await A.count("#goalInput")) === 0 && /Five goals is the limit/.test(await A.text("#dashGoals")));
+      await A.click('[data-goal-del]');
+      check("[dash2] removing one brings the box back", (await A.count("#goalInput")) === 1 && (await goals()).length === 4);
+
+      await A.click(".quick-more summary");
+      await A.click('[data-quick2="test"]');
+      check("[dash2] More, Test opens the assignment form set to Test", (await A.text("#modalTitle")) === "Add a test" && (await A.value('#modalForm [name="type"]')) === "Test");
+      await A.click("#cancel");
+      await A.click(".quick-more summary");
+      await A.click('[data-quick2="note"]');
+      check("[dash2] More, Note opens a new note", (await A.ev(`document.querySelector("#noteDlg").open`)) === true && (await A.text("#noteDlgTitle")) === "New note");
+      await A.click("#noteCancel");
+      await A.click(".quick-more summary");
+      await A.click('[data-quick2="event"]');
+      check("[dash2] More, Event opens the event form", /calendar/i.test(await A.text("#modalTitle")), await A.text("#modalTitle"));
+      await A.click("#cancel");
+
+      await A.click("#dashCustomize");
+      check("[dash2] Customize lists the six sections", (await A.count("#dashDlgList .dash-row")) === 6 && (await A.ev(`document.querySelector("#dashDlg").open`)) === true);
+      await A.click('[data-dash-show="more"]');
+      await A.click('[data-dash-move="chart"][data-by="-1"]');
+      await A.click('[data-dash-move="chart"][data-by="-1"]');
+      await A.click('[data-dash-move="chart"][data-by="-1"]');
+      await A.click("#dashDone");
+      check("[dash2] hiding a section and moving one up changes the page at once", same(await order(), ["Stats", "Next", "Chart", "Goals", "Columns", "More-"]), JSON.stringify(await order()));
+      await A.reload();
+      check("[dash2] the layout is kept after a reload", same(await order(), ["Stats", "Next", "Chart", "Goals", "Columns", "More-"]) && same(await A.ls("studyflowDash"), { order: ["stats", "next", "chart", "goals", "columns", "more"], hidden: ["more"] }), JSON.stringify(await A.ls("studyflowDash")));
+      if (SHOTS) { await A.shot(path.join(SHOTS, "dash2-1280.png"), 1280, 900); await A.shot(path.join(SHOTS, "dash2-393.png"), 393, 852); }
+      await A.click('#wsSwitch [data-mode="work"]');
+      check("[dash2] Work's dashboard has no school sections", (await A.ev(`["#dashGoals", "#dashChart", "#dashFoot"].every((q) => document.querySelector(q).getBoundingClientRect().height === 0)`)) === true);
+      await A.click('#wsSwitch [data-mode="school"]');
+      await A.click("#dashCustomize");
+      await A.click("#dashReset");
+      await A.click("#dashDone");
+      check("[dash2] Usual layout puts everything back", same(await order(), ["Stats", "Next", "Goals", "Columns", "More", "Chart"]), JSON.stringify(await order()));
+    });
+
     await scenario("[class] classes have a color, a goal and a detail view", async () => {
       const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
       const g = (id, score, n) => ({ id, title: "Quiz " + id, type: "Quiz", score, total: 10, date: day(n) });
