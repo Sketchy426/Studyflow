@@ -883,6 +883,74 @@ async function main() {
       await A.click("#classClose");
     });
 
+    await scenario("[class2] a class has its own month, study plan, links and teacher details; What if never saves", async () => {
+      const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+      const now = new Date(), y = now.getFullYear(), m = now.getMonth(), k = (n) => y + "-" + String(m + 1).padStart(2, "0") + "-" + String(n).padStart(2, "0");
+      const G = (id, score, total, type) => ({ id, title: "S" + id, type, score, total, date: day(-id) });
+      await A.fresh(NEW, { studyflowData: { v: 1, displayName: "", classes: [{ id: 2001, name: "Math", teacher: "Ms. Lee", icon: "M", grades: [G(1, 80, 100, "Test"), G(2, 90, 100, "Homework")], weights: {}, credits: 1, goal: 90 }, { id: 2002, name: "Art", teacher: "", icon: "A", grades: [], weights: {}, credits: 1 }],
+        sessions: [{ id: 1, title: "Review fractions", subject: "math", date: k(20), time: "", duration: "30 minutes", note: "" }, { id: 2, title: "Paint", subject: "Art", date: k(20), time: "", duration: "30 minutes", note: "" }],
+        tasks: [{ id: 11, title: "Unit test", classId: 2001, type: "Test", due: k(12), points: 100, priority: "Medium", done: false }, { id: 12, title: "Sheet", classId: 2001, type: "Homework", due: k(12), points: "", priority: "Medium", done: true }, { id: 13, title: "Hidden", classId: 2001, type: "Homework", due: k(14), points: "", priority: "Medium", done: true, archived: 1 }, { id: 14, title: "Art thing", classId: 2002, type: "Homework", due: k(15), points: 10, priority: "Medium", done: false }] } });
+      const before = JSON.stringify((await A.ls("studyflowData")).classes);
+      await A.nav("classes");
+      await A.click('[data-class-open="2001"]');
+      const filled = () => A.ev(`[...document.querySelectorAll("#cdExtra .mini-cal button")].map((b) => b.textContent + (b.classList.contains("test") ? "T" : ""))`);
+      check("[class2] the class month fills in only this class's days, marks tests, and leaves out archived work", same(await filled(), ["12T", "20"]) && (await A.text("#cdMonth")) === now.toLocaleDateString(undefined, { month: "long", year: "numeric" }), JSON.stringify(await filled()));
+      await A.click('[data-cd-day="' + k(12) + '"]');
+      check("[class2] choosing a day lists what is on it", /Unit test\s*Test/.test(await A.text("#cdDay")) && /Sheet\s*Homework · done/.test(await A.text("#cdDay")), await A.text("#cdDay"));
+      await A.click('[data-cd-month="1"]');
+      check("[class2] the arrows change the month", (await A.text("#cdMonth")) === new Date(y, m + 1, 1).toLocaleDateString(undefined, { month: "long", year: "numeric" }) && (await A.count("#cdExtra .mini-cal button")) === 0);
+      await A.click('[data-cd-month="-1"]');
+      const planHas = /Review fractions/.test(await A.text("#cdPlan")), future = k(20) >= day(0);
+      check("[class2] the study plan lists this class's coming sessions, matched by subject", planHas === future && !/Paint/.test(await A.text("#cdPlan")), await A.text("#cdPlan"));
+      await A.setValue('#cdLinkAdd [name="url"]', "javascript:alert(1)");
+      await A.ev(`document.querySelector("#cdLinkAdd").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))`);
+      check("[class2] a link that is not a web address is refused with a reason", /not a web address/.test(await A.text("#cdLinkMsg")) && (await A.count("#cdLinks a")) === 0);
+      await A.setValue('#cdLinkAdd [name="title"]', "Textbook <i>");
+      await A.setValue('#cdLinkAdd [name="url"]', "https://example.com/book");
+      await A.submit("#cdLinkAdd");
+      await A.setValue('#cdLinkAdd [name="url"]', "https://www.khanacademy.org/math");
+      await A.submit("#cdLinkAdd");
+      const links = () => A.ev(`[...document.querySelectorAll("#cdLinks a")].map((a) => [a.textContent, a.getAttribute("href"), a.target, a.rel])`);
+      check("[class2] links are saved with a name, open in a new tab, and a missing name uses the site", same(await links(), [["Textbook <i>", "https://example.com/book", "_blank", "noopener noreferrer"], ["khanacademy.org", "https://www.khanacademy.org/math", "_blank", "noopener noreferrer"]]) && (await A.ev(`document.querySelector("#classDlg").open`)) === true, JSON.stringify(await links()));
+      await A.click("#classEdit");
+      await A.setValue('#classForm [name="room"]', "B12");
+      await A.setValue('#classForm [name="email"]', "lee@school.example");
+      await A.submit("#classForm");
+      check("[class2] room and teacher email show under the class name", /Ms\. Lee · Room B12 · lee@school\.example/.test(await A.text("#cdTeacher")) && (await A.count('#cdTeacher a[href="mailto:lee@school.example"]')) === 1, await A.text("#cdTeacher"));
+      await A.reload();
+      const c = (await A.ls("studyflowData")).classes.find((x) => x.id === 2001);
+      check("[class2] they survive a reload", c.room === "B12" && c.email === "lee@school.example" && c.links.length === 2 && c.goal === 90, JSON.stringify(c));
+      await A.nav("classes");
+      await A.click('[data-class-open="2001"]');
+      await A.click('[data-cd-unlink="0"]');
+      check("[class2] a link can be removed", same((await links()).map((l) => l[0]), ["khanacademy.org"]));
+      await A.click("[data-cd-study]");
+      check("[class2] Plan a study session opens the form set to this class", (await A.text("#modalTitle")) === "Add study session" && (await A.value('#modalForm [name="subject"]')) === "Math" && (await A.value('#modalForm [name="date"]')) === day(0) && (await A.ev(`document.querySelector("#classDlg").open`)) === false);
+      await A.click("#cancel");
+
+      await A.nav("grades");
+      check("[class2] the Grade Tracker says its grades are estimates", /estimates/.test(await A.text("#gradeNote")) && /official/.test(await A.text("#gradeNote")));
+      const snap = JSON.stringify((await A.ls("studyflowData")).classes.map((x) => x.grades));
+      check("[class2] What if starts from the current grade", /^85%/.test(await A.text("#wiNow")) && /add a score below/.test(await A.text("#wiThen")), await A.text("#wiNow"));
+      check("[class2] it says the score needed on the next pointed assignment to reach the goal", /need at least 100 of 100 on Unit test/.test(await A.text("#wiGoal")), await A.text("#wiGoal"));
+      check("[class2] it shows what the coming assignment would do", /Unit test · 100 points\s*100% → 90% · 80% → 83\.3% · 60% → 76\.7%/.test(await A.text("#wiBody")), await A.text("#wiBody"));
+      await A.setValue('#wiForm [name="title"]', "Pretend quiz");
+      await A.setValue('#wiForm [name="score"]', "100");
+      await A.submit("#wiForm");
+      check("[class2] a pretend score changes the projected grade only", /^90%/.test(await A.text("#wiThen")) && /^85%/.test(await A.text("#wiNow")) && /Pretend quiz · Homework\s*100 of 100/.test(await A.text("#wiRows")), await A.text("#wiThen"));
+      check("[class2] the needed score follows the pretend scores", /need at least 90 of 100 on Unit test/.test(await A.text("#wiGoal")), await A.text("#wiGoal"));
+      await A.setValue('#wiForm [name="score"]', "500");
+      await A.submit("#wiForm");
+      check("[class2] an impossible score is refused", /Check the score/.test(await A.text("#wiMsg")) && (await A.count("#wiRows .kv")) === 1);
+      check("[class2] nothing from What if is saved", JSON.stringify((await A.ls("studyflowData")).classes.map((x) => x.grades)) === snap && (await A.text("#gradeCards")).includes("85%"));
+      await A.ev(`(() => { const s = document.querySelector("#wiClass"); s.value = "2002"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+      check("[class2] a class with no scores and no goal explains what to do", /^—/.test(await A.text("#wiNow")) && /Set a grade goal/.test(await A.text("#wiGoal")), await A.text("#wiGoal"));
+      await A.reload();
+      await A.nav("grades");
+      check("[class2] pretend scores are gone after a reload", (await A.count("#wiRows .kv")) === 0);
+      if (SHOTS) { await A.shot(path.join(SHOTS, "whatif-1280.png"), 1280, 900); await A.nav("classes"); await A.click('[data-class-open="2001"]'); await A.shot(path.join(SHOTS, "class2-1280.png"), 1280, 900); await A.shot(path.join(SHOTS, "class2-393.png"), 393, 852); }
+    });
+
     await scenario("[notes] a Notes page by class and topic", async () => {
       await A.fresh(NEW, { studyflowData: { v: 1, displayName: "", sessions: [], classes: [{ id: 2001, name: "Math", teacher: "", icon: "M", grades: [], weights: {}, credits: 1, color: "#8b6fe0" }, { id: 2002, name: "Art", teacher: "", icon: "A", grades: [], weights: {}, credits: 1 }], tasks: [] } });
       check("[notes] nothing is saved before the first note", (await A.ev(`localStorage.getItem("studyflowNotes")`)) === null);
