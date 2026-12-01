@@ -1286,6 +1286,63 @@ async function main() {
       if (SHOTS) { await A.nav("achievements"); await A.shot(path.join(SHOTS, "achievements-1280.png"), 1280, 900); await A.nav("resources"); await A.shot(path.join(SHOTS, "resources-1280.png"), 1280, 900); }
     });
 
+    await scenario("[chat] the AI conversation is kept on this device", async () => {
+      await A.fresh(NEW, {});
+      await A.nav("assistant");
+      check("[chat] a new visit starts empty", (await A.count("#chatCol .assistant-message")) === 0);
+      await A.ev(`window.fetch = () => Promise.reject(new Error("offline in the test"))`);
+      await A.setValue("#assistantInput", "What is a cell?");
+      await A.press("Enter");
+      await sleep(900);
+      const afterFail = await A.ev(`localStorage.getItem("sfLocal.chat.school")`);
+      check("[chat] a question the AI could not answer is not stored as a conversation", afterFail === "[]" || afterFail === null, String(afterFail));
+      await A.click("#chatNew");
+      await A.ev(`(() => { guideHistory = [{ role: "user", content: "What is <b>osmosis</b>?" }, { role: "assistant", content: "Water moving across a membrane.\\n\\n**Remember:** from more water to less." }]; sfChat.save(); })()`);
+      await A.reload();
+      check("[chat] it is saved outside the synced and backed-up keys", (await A.ev(`Object.keys(localStorage).filter((k) => /chat/i.test(k)).join()`)) === "sfLocal.chat.school" && !Object.keys(await A.ev(`sfBackup.collect()`)).some((k) => /chat/i.test(k)));
+      await A.nav("assistant");
+      const msgs = await A.ev(`[...document.querySelectorAll("#chatCol .assistant-message")].map((m) => [m.classList.contains("user") ? "user" : "bot", m.textContent.trim(), m.querySelector("b,strong") ? m.querySelector("b,strong").textContent : ""])`);
+      check("[chat] after a reload the conversation is drawn again, as text, with a note", msgs.length === 3 && /kept on this device/.test(msgs[0][1]) && same(msgs[1], ["user", "What is <b>osmosis</b>?", ""]) && msgs[2][0] === "bot" && /Water moving across a membrane/.test(msgs[2][1]) && msgs[2][2] === "Remember:", JSON.stringify(msgs));
+      check("[chat] and the AI still has it as context", (await A.ev(`guideHistory.length`)) === 2);
+      await A.nav("dashboard");
+      await A.nav("assistant");
+      check("[chat] coming back to the page does not draw it twice", (await A.count("#chatCol .assistant-message")) === 3);
+      await A.click('#wsSwitch [data-mode="work"]');
+      await A.nav("assistant");
+      check("[chat] another workspace has its own, empty conversation", (await A.count("#chatCol .assistant-message")) === 0);
+      await A.click('#wsSwitch [data-mode="school"]');
+      await A.nav("assistant");
+      check("[chat] switching back brings the school conversation back", (await A.count("#chatCol .assistant-message")) === 3);
+      await A.click("#chatNew");
+      await A.reload();
+      await A.nav("assistant");
+      check("[chat] New chat clears it for good", (await A.count("#chatCol .assistant-message")) === 0 && (await A.ev(`localStorage.getItem("sfLocal.chat.school")`)) === "[]");
+    });
+
+    await scenario("[jrcal] the journal has a calendar view", async () => {
+      const now = new Date(), y = now.getFullYear(), m = now.getMonth(), k = (yy, mm, n) => new Date(yy, mm, n, 12).toISOString().slice(0, 10);
+      const M = (id, title, date) => ({ id, title, date, mood: "", text: "t", tags: [], hasPhoto: false });
+      await A.fresh(NEW, { studyflowMode: "planning", studyflowMemories: [M("a", "Picnic", k(y, m, 5)), M("b", "Movie night", k(y, m, 5)), M("c", "Old trip", k(y, m - 1, 9)), M("d", "No date", "")] });
+      await A.nav("journal");
+      await A.click("#jrCalBox summary");
+      const filled = () => A.ev(`[...document.querySelectorAll("#jrCal .mini-cal button")].map((b) => b.textContent)`);
+      check("[jrcal] this month fills in only the days that have a memory", same(await filled(), ["5"]) && /^2 MEMORIES/.test(await A.text("#jrCal .td-sec")) && (await A.text("#jrMonth")) === now.toLocaleDateString(undefined, { month: "long", year: "numeric" }), JSON.stringify([await filled(), await A.text("#jrCal .td-sec")]));
+      await A.click('#jrCal [data-jr-day]');
+      check("[jrcal] choosing a day lists its memories", same(await A.texts("#jrDay .kv span"), ["Picnic", "Movie night"]) || same(await A.texts("#jrDay .kv span"), ["Movie night", "Picnic"]), JSON.stringify(await A.texts("#jrDay .kv span")));
+      const before = await A.texts("#memoryGrid [data-mem] h3");
+      await A.click('#jrDay [data-jr-jump="a"]');
+      check("[jrcal] Show marks the memory in the list and leaves the list alone", (await A.ev(`document.querySelector('#memoryGrid [data-mem="a"]').classList.contains("jr-flash")`)) === true && same(await A.texts("#memoryGrid [data-mem] h3"), before));
+      await A.click('[data-jr-month="-1"]');
+      check("[jrcal] the arrow goes to last month", same(await filled(), ["9"]) && /^1 MEMORY/.test(await A.text("#jrCal .td-sec")));
+      await A.click('[data-jr-month="1"]');
+      await A.click('#memoryGrid [data-memory-edit="d"]');
+      await A.setValue('#memForm [name="date"]', k(y, m, 12));
+      await A.submit("#memForm");
+      await sleep(400);
+      check("[jrcal] a memory that gets a date shows up without reopening", same(await filled(), ["5", "12"]), JSON.stringify([await filled(), (await A.ls("studyflowMemories")).find((x) => x.id === "d")]));
+      if (SHOTS) await A.shot(path.join(SHOTS, "jrcal-1280.png"), 1280, 900);
+    });
+
     await scenario("[notes] a Notes page by class and topic", async () => {
       await A.fresh(NEW, { studyflowData: { v: 1, displayName: "", sessions: [], classes: [{ id: 2001, name: "Math", teacher: "", icon: "M", grades: [], weights: {}, credits: 1, color: "#8b6fe0" }, { id: 2002, name: "Art", teacher: "", icon: "A", grades: [], weights: {}, credits: 1 }], tasks: [] } });
       check("[notes] nothing is saved before the first note", (await A.ev(`localStorage.getItem("studyflowNotes")`)) === null);
@@ -1617,7 +1674,7 @@ async function main() {
     await scenario("[ai] study actions and a class to ask about", async () => {
       await A.fresh(NEW, { studyflowData: { v: 1, displayName: "", sessions: [], classes: [{ id: 2001, name: "Biology", teacher: "", icon: "B", grades: [], weights: {}, credits: 1 }], tasks: [] } });
       await A.nav("assistant");
-      check("[ai] the school actions include step by step, study guide and summarize", same(await A.texts("#chatChips .chat-chip"), ["Explain this simply", "Step by step", "Study guide", "Summarize", "Quiz me", "Make flashcards", "Turn notes into Q&A", "Help me study"]));
+      check("[ai] the school actions include step by step, study guide and summarize", same(await A.texts("#chatChips .chat-chip"), ["Explain this simply", "Step by step", "Study guide", "Summarize", "Quiz me", "Make flashcards", "Turn notes into Q&A", "Explain my mistake", "Plan my study sessions", "Help me study"]));
       check("[ai] the class list offers Any class and each class", same(await A.texts("#chatClass option"), ["Any class", "Biology"]));
       await A.click('#chatChips [data-chip="guide"]');
       check("[ai] an action with a blank writes the request and selects the blank", (await A.value("#assistantInput")).startsWith("Make a study guide for [topic]") && (await A.ev(`(() => { const i = document.querySelector("#assistantInput"); return i.value.slice(i.selectionStart, i.selectionEnd); })()`)) === "[topic]");
