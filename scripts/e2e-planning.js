@@ -999,6 +999,79 @@ async function main() {
       if (SHOTS) { await A.shot(path.join(SHOTS, "study2-1280.png"), 1280, 900); await A.shot(path.join(SHOTS, "study2-393.png"), 393, 852); }
     });
 
+    await scenario("[cards2] flashcards: edit a card, review again, flip, export", async () => {
+      await A.fresh(NEW, { studyflowFlashcards: { decks: [{ id: 1, name: "Bio: cells!", classId: 0 }], cards: [{ id: 11, deckId: 1, q: "Nucleus", a: "Holds DNA", last: "again" }, { id: 12, deckId: 1, q: "Ribosome", a: "Makes | protein", last: "got" }, { id: 13, deckId: 1, q: "Membrane", a: "Outer\nlayer", last: null }] } });
+      await A.nav("flashcards");
+      await A.click('[data-deck="1"]');
+      await A.click('[data-fc="edit-card"][data-id="12"]');
+      check("[cards2] Edit opens the card in the form", (await A.text("#modalTitle")) === "Edit flashcard" && (await A.value('#modalForm [name="q"]')) === "Ribosome");
+      await A.setValue('#modalForm [name="a"]', "Builds proteins");
+      await A.submit("#modalForm");
+      let fc = await A.ls("studyflowFlashcards");
+      check("[cards2] the card is changed in place and keeps its mark", fc.cards.length === 3 && same(fc.cards.find((c) => c.id === 12), { id: 12, deckId: 1, q: "Ribosome", a: "Builds proteins", last: "got" }), JSON.stringify(fc.cards));
+      await A.click('[data-fc="add-card"]');
+      await A.setValue('#modalForm [name="q"]', "Golgi");
+      await A.setValue('#modalForm [name="a"]', "Packs");
+      await A.submit("#modalForm");
+      check("[cards2] adding a card after an edit makes a new card", (await A.ls("studyflowFlashcards")).cards.length === 4);
+      check("[cards2] Review again shows how many cards are marked", (await A.text('[data-fc="review"]')) === "Review again (1)");
+      await A.click('[data-fc="review"]');
+      check("[cards2] review mode holds only the marked card", /Review again/.test(await A.text("#deckArea h3")) && /0 of 1 learned/.test(await A.text("#deckArea")) && (await A.text(".flash-text")) === "Nucleus", await A.text("#deckArea"));
+      await A.click(".flash");
+      const anim = await A.ev(`(() => { const f = document.querySelector(".flash"); return [f.classList.contains("back"), getComputedStyle(f).animationName, document.querySelector(".flash-text").textContent]; })()`);
+      check("[cards2] flipping turns the card over with the flip animation", same(anim, [true, "flipIn", "Holds DNA"]), JSON.stringify(anim));
+      await A.click('[data-fc="got"]');
+      check("[cards2] Got it ends the review and clears the mark", /Deck finished/.test(await A.text("#deckArea")) && (await A.ls("studyflowFlashcards")).cards.find((c) => c.id === 11).last === "got");
+      await A.click('[data-fc="exit"]');
+      check("[cards2] with nothing marked the review button is gone", (await A.count('[data-fc="review"]')) === 0);
+      await A.ev(`(() => { window.__blobs = []; URL.createObjectURL = (b) => { window.__blobs.push(b); return "blob:test"; }; window.__names = []; const c = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__names.push(this.download); else c.call(this); }; })()`);
+      await A.click('[data-fc="export"]');
+      const out = await A.ev(`window.__blobs[0].text()`);
+      check("[cards2] Export downloads one line per card that the importer can read back", out === "Q: Nucleus | A: Holds DNA\nQ: Ribosome | A: Builds proteins\nQ: Membrane | A: Outer layer\nQ: Golgi | A: Packs\n" && same(await A.ev("window.__names"), ["Bio cells.txt"]), JSON.stringify([out, await A.ev("window.__names")]));
+    });
+
+    await scenario("[focus2] focus timer: own lengths, daily goal, history, sound, focus screen", async () => {
+      const today = (() => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); })();
+      await A.fresh(NEW, { studyflowData: { v: 1, displayName: "", classes: [{ id: 2001, name: "Math", teacher: "", icon: "M", grades: [], weights: {}, credits: 1 }], sessions: [], tasks: [{ id: 5, title: "Essay", classId: 2001, type: "Homework", due: today, points: "", priority: "Medium", done: false }] }, studyflowFocus: { [today]: 20 } });
+      await A.nav("focus");
+      check("[focus2] with nothing set the timer is as before: 25 minutes, 5 and 15 minute breaks", (await A.text("#clock")) === "25:00" && (await A.value("#fpShort")) === "5" && (await A.value("#fpLong")) === "15" && (await A.text("#focusGoal")) === "" && /Finished focus sessions are listed here/.test(await A.text("#focusHistory")));
+      const set = (id, v) => A.ev(`(() => { const i = document.querySelector(${JSON.stringify(id)}); i.value = ${JSON.stringify(v)}; i.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+      await A.click("#focusSet summary");
+      await set("#fpFocus", "40");
+      await set("#fpShort", "7");
+      await set("#fpGoal", "60");
+      check("[focus2] my own focus length sets the clock and joins the list", (await A.text("#clock")) === "40:00" && (await A.value("#focusLen")) === "40" && /40 minutes \(mine\)/.test(await A.text("#focusLen")));
+      check("[focus2] the daily goal shows today's minutes against it", (await A.text("#focusGoalText")) === "20 of 60 minutes today. 40 to go.", await A.text("#focusGoalText"));
+      await A.click('[data-tmode="short"]');
+      check("[focus2] the short break uses my length", (await A.text("#clock")) === "07:00");
+      await A.click('[data-tmode="focus"]');
+      await A.ev(`(() => { document.querySelector("#focusTask").value = "5"; __focus.T.mode = "focus"; __focus.T.len = 2400; __focus.finish(); })()`);
+      check("[focus2] finishing a session adds it to the history with its assignment, and to the goal", /Essay\s*40 min/.test(await A.text("#focusHistory")) && (await A.text("#focusGoalText")) === "Daily goal reached: 60 of 60 minutes." && (await A.text("#clock")) === "07:00" && /7-minute break/.test(await A.text("#timerMsg")), (await A.text("#focusHistory")) + " | " + (await A.text("#focusGoalText")) + " | " + (await A.text("#timerMsg")));
+      await A.reload();
+      await A.nav("focus");
+      const log = await A.ls("studyflowFocusLog");
+      check("[focus2] lengths, goal and history survive a reload", (await A.text("#clock")) === "40:00" && same(await A.ls("studyflowFocusPrefs"), { focus: 40, short: 7, long: 15, sound: "off", goal: 60 }) && log.length === 1 && log[0].min === 40 && log[0].task === "Essay" && /Essay\s*40 min/.test(await A.text("#focusHistory")), JSON.stringify([await A.ls("studyflowFocusPrefs"), log]));
+      await set("#fpFocus", "");
+      check("[focus2] clearing my length goes back to the list", (await A.count("#focusLen option[data-own]")) === 0 && !("focus" in (await A.ls("studyflowFocusPrefs"))) && (await A.value("#focusLen")) === "25" && (await A.text("#clock")) === "25:00", (await A.value("#focusLen")) + " " + (await A.text("#clock")));
+      await set("#fpSound", "rain");
+      await A.click("#startTimer");
+      await sleep(150);
+      const on = await A.ev("window.sfFocusSoundOn");
+      await A.click("#startTimer");
+      await sleep(50);
+      check("[focus2] the chosen sound plays while a focus timer runs and stops on pause", on === "rain" && (await A.ev("window.sfFocusSoundOn")) === "", JSON.stringify(on));
+      await A.click("#focusOnly");
+      const vis = (q) => A.ev(`(() => { const r = document.querySelector(${JSON.stringify(q)}).getBoundingClientRect(); return r.width > 0 && r.height > 0; })()`);
+      check("[focus2] the focus screen shows only the timer", (await vis("#clock")) && (await vis("#startTimer")) && !(await vis("aside")) && !(await vis("#focusBars")) && (await A.text("#focusOnly")) === "Leave focus screen");
+      if (SHOTS) { await A.shot(path.join(SHOTS, "focus-only-1280.png"), 1280, 900); await A.shot(path.join(SHOTS, "focus-only-393.png"), 393, 852); }
+      await A.press("Escape");
+      check("[focus2] Escape leaves the focus screen", (await vis("aside")) && (await vis("#focusBars")) && (await A.text("#focusOnly")) === "Focus screen");
+      await A.click("#focusOnly");
+      await A.nav("dashboard");
+      check("[focus2] going to another page leaves it too", (await A.ev(`document.documentElement.classList.contains("focus-only")`)) === false);
+      if (SHOTS) { await A.nav("focus"); await A.shot(path.join(SHOTS, "focus2-1280.png"), 1280, 900); }
+    });
+
     await scenario("[notes] a Notes page by class and topic", async () => {
       await A.fresh(NEW, { studyflowData: { v: 1, displayName: "", sessions: [], classes: [{ id: 2001, name: "Math", teacher: "", icon: "M", grades: [], weights: {}, credits: 1, color: "#8b6fe0" }, { id: 2002, name: "Art", teacher: "", icon: "A", grades: [], weights: {}, credits: 1 }], tasks: [] } });
       check("[notes] nothing is saved before the first note", (await A.ev(`localStorage.getItem("studyflowNotes")`)) === null);

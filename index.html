@@ -82,7 +82,7 @@ h1{letter-spacing:-1.1px}
 .deck-card.selected{border-color:#8db8f1;box-shadow:0 0 0 3px #8db8f126}
 .flash{width:100%;min-height:230px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(135deg,#fff,#f3f8ff);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:28px;text-align:center;color:inherit;transition:transform .18s,box-shadow .18s}
 .flash:hover{transform:translateY(-2px);box-shadow:0 10px 24px #547db018}
-.flash.back{background:linear-gradient(135deg,#eaf4ff,#d8eaff)}
+.flash.back{background:linear-gradient(135deg,#eaf4ff,#d8eaff)}@keyframes flipIn{from{transform:perspective(900px) rotateY(88deg);opacity:.4}to{transform:perspective(900px) rotateY(0);opacity:1}}.flash.turn{animation:flipIn .32s ease-out}@media(prefers-reduced-motion:reduce){.flash.turn{animation:none}}
 .flash-side{font-size:10px;letter-spacing:1.7px;color:#7e9cbe;font-weight:bold}
 .flash-text{font-size:24px;font-weight:800;letter-spacing:-.4px;overflow-wrap:anywhere}
 .flash-actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
@@ -436,7 +436,7 @@ button.class-card{font:inherit;color:inherit;text-align:left;width:100%;cursor:p
 /* StudyFlow dashboard */
 .home-hero{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:22px 24px;border-radius:22px;margin-bottom:18px;border:1px solid color-mix(in srgb,var(--blue) 18%,var(--card-solid));background:linear-gradient(120deg,color-mix(in srgb,var(--blue) 16%,var(--card-solid)),color-mix(in srgb,var(--blue) 5%,var(--card-solid)) 60%,var(--card-solid));box-shadow:0 10px 28px color-mix(in srgb,var(--blue) 10%,transparent)}
 .home-hero h2{margin:0;font-size:24px;letter-spacing:-.4px}.home-hero p{margin:6px 0 0;color:var(--muted);font-size:13px;line-height:1.5}.home-hero p b{color:var(--accent-ink)}
-.home-actions{display:flex;gap:8px;flex-wrap:wrap}.quick-more{position:relative}.quick-more summary{list-style:none;cursor:pointer}.quick-more summary::-webkit-details-marker{display:none}.quick-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;display:grid;gap:2px;min-width:150px;padding:6px;border-radius:14px;background:var(--card-solid);border:1px solid var(--line);box-shadow:0 12px 30px rgba(20,30,60,.16)}.quick-menu button{border:0;background:none;text-align:left;padding:9px 10px;border-radius:9px;font:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}.quick-menu button:hover{background:var(--accent-soft)}.dash-off{display:none!important}.session-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start}.session-item.done .session-main h4,.session-item.done .session-main>p{opacity:.6}.sg-days{display:flex;gap:6px;flex-wrap:wrap}.sg-days button{min-width:44px;height:34px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:12px;font-weight:700;cursor:pointer}.sg-days button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}.sg-row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.sg-row:first-child{border-top:0}.sg-row label{display:flex!important;gap:10px;align-items:flex-start;flex:1;min-width:0;font-size:13.5px!important}.sg-row small{display:block;color:var(--muted);font-weight:500;margin-top:2px}#dashColumns+div>.card:first-child,#dashMore+div>.card:first-child,#dashColumns+#dashNext,#dashMore+#dashNext,#dashColumns+#dashStats,#dashMore+#dashStats{margin-top:16px}.dash-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.dash-row:first-child{border-top:0}.dash-row label{flex:1;display:flex!important;align-items:center;gap:9px;font-size:13.5px!important;min-width:0}.dash-row button{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}.dash-row button:disabled{opacity:.3;cursor:default}.chart-two{display:grid;grid-template-columns:1.2fr 1fr;gap:20px;align-items:end}@media(max-width:700px){.chart-two{grid-template-columns:1fr}}
+.home-actions{display:flex;gap:8px;flex-wrap:wrap}.quick-more{position:relative}.quick-more summary{list-style:none;cursor:pointer}.quick-more summary::-webkit-details-marker{display:none}.quick-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;display:grid;gap:2px;min-width:150px;padding:6px;border-radius:14px;background:var(--card-solid);border:1px solid var(--line);box-shadow:0 12px 30px rgba(20,30,60,.16)}.quick-menu button{border:0;background:none;text-align:left;padding:9px 10px;border-radius:9px;font:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}.quick-menu button:hover{background:var(--accent-soft)}.dash-off{display:none!important}html.focus-only aside,html.focus-only header,html.focus-only #page-focus .hero,html.focus-only #page-focus .columns>.card:not(.focus-card),html.focus-only #focusSet{display:none!important}html.focus-only #page-focus .columns{display:block}html.focus-only .focus-card{position:fixed;inset:0;z-index:60;border-radius:0;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;overflow:auto;background:var(--page-bg)}html.focus-only .focus-card .ring{transform:scale(1.25);margin:26px 0}.session-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:flex-start}@media(max-width:700px){.session-item{flex-wrap:wrap}.session-acts{width:100%}}.session-item.done .session-main h4,.session-item.done .session-main>p{opacity:.6}.sg-days{display:flex;gap:6px;flex-wrap:wrap}.sg-days button{min-width:44px;height:34px;border-radius:10px;border:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:12px;font-weight:700;cursor:pointer}.sg-days button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}.sg-row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.sg-row:first-child{border-top:0}.sg-row label{display:flex!important;gap:10px;align-items:flex-start;flex:1;min-width:0;font-size:13.5px!important}.sg-row small{display:block;color:var(--muted);font-weight:500;margin-top:2px}#dashColumns+div>.card:first-child,#dashMore+div>.card:first-child,#dashColumns+#dashNext,#dashMore+#dashNext,#dashColumns+#dashStats,#dashMore+#dashStats{margin-top:16px}.dash-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.dash-row:first-child{border-top:0}.dash-row label{flex:1;display:flex!important;align-items:center;gap:9px;font-size:13.5px!important;min-width:0}.dash-row button{width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:none;color:var(--ink);cursor:pointer}.dash-row button:disabled{opacity:.3;cursor:default}.chart-two{display:grid;grid-template-columns:1.2fr 1fr;gap:20px;align-items:end}@media(max-width:700px){.chart-two{grid-template-columns:1fr}}
 .home-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;margin-bottom:16px}.home-grid>*,.home-three>*{min-width:0}
 .home-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
 .steps{display:grid;gap:8px}
@@ -586,9 +586,10 @@ html[data-theme=daydream][data-dark] .toast{background:var(--raised);color:var(-
       <div class="seg" role="group" aria-label="Timer mode"><button type="button" data-tmode="focus">Focus</button><button type="button" data-tmode="short">Short break</button><button type="button" data-tmode="long">Long break</button></div>
       <div class="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="52"/><circle class="prog" id="ringProg" cx="60" cy="60" r="52"/></svg><div class="ring-label"><b id="clock">25:00</b><span class="eyebrow" id="clockMode" style="margin:0">FOCUS</span></div></div>
       <div class="focus-controls"><label>Focus length<select class="field" id="focusLen"><option value="15">15 minutes</option><option value="25" selected>25 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">60 minutes</option></select></label><label>Working on<select class="field" id="focusTask"></select></label></div>
-      <div class="focus-controls"><button class="btn" id="startTimer" type="button">Start</button><button class="btn secondary" id="resetTimer" type="button">Reset</button></div>
+      <div class="focus-controls"><button class="btn" id="startTimer" type="button">Start</button><button class="btn secondary" id="resetTimer" type="button">Reset</button><button class="btn secondary" id="focusOnly" type="button" aria-pressed="false">Focus screen</button></div>
+      <details class="bulk" id="focusSet" style="margin:0;text-align:left"><summary>Timer settings</summary><div class="form-grid" style="margin-top:10px"><label>My focus length, minutes<input class="field" id="fpFocus" type="number" min="5" max="180" step="1" placeholder="Use the list above"></label><label>Short break, minutes<input class="field" id="fpShort" type="number" min="1" max="30" step="1"></label><label>Long break, minutes<input class="field" id="fpLong" type="number" min="5" max="60" step="1"></label><label>Daily goal, minutes<input class="field" id="fpGoal" type="number" min="0" max="600" step="5" placeholder="No goal"></label><label>Sound while focusing<select class="field" id="fpSound"><option value="off">Off</option><option value="rain">Soft rain</option><option value="brown">Low hum</option><option value="white">White noise</option></select></label></div></details>
       <p class="muted" id="timerMsg" aria-live="polite" style="margin:0">Ready when you are.</p>
-    </div><div class="card"><div class="card-head"><h3>Focus log</h3><span class="tag" id="streakTag">0 day streak</span></div><div class="mini-stats" id="focusStats"></div><div class="bars" id="focusBars"></div><p class="muted" style="margin:12px 0 0;line-height:1.6">Minutes are saved in this browser when a focus session finishes.</p></div></div>
+    </div><div class="card"><div class="card-head"><h3>Focus log</h3><span class="tag" id="streakTag">0 day streak</span></div><div class="mini-stats" id="focusStats"></div><div id="focusGoal"></div><div class="bars" id="focusBars"></div><p class="muted" style="margin:12px 0 0;line-height:1.6">Minutes are saved in this browser when a focus session finishes.</p><div class="td-sec">RECENT SESSIONS</div><div id="focusHistory"></div></div></div>
   </section>
   <section class="page" id="page-plan"><div class="dd-head"><h2>My plans</h2><button class="btn" id="addPlan" type="button">＋ New plan</button></div><div class="dd-filters" id="planFilter" role="group" aria-label="Filter plans"></div><div class="dd-plans" id="planGrid"></div></section>
   <section class="page" id="page-journal"><div class="dd-head"><h2>My Journal</h2><button type="button" class="btn" id="printJournal">Print journal</button></div><div class="dd-journal"><div class="dd-board"><div class="jr-tools" id="jrTools"><input class="field" id="jrSearch" type="search" placeholder="Search your memories" aria-label="Search your memories"><div class="jr-chips" id="jrChips"></div></div><div class="dd-memories" id="memoryGrid"></div></div>
@@ -1068,17 +1069,17 @@ function renderFlash(){
   if(S&&S.deckId===deck.id){area.innerHTML=S.mode==='study'?studyView():quizView();return}
   const cs=deckCards(deck.id);
   area.innerHTML=`<div class="card"><div class="card-head"><div><h3>${safe(deck.name)}</h3><span class="muted">${safe(cname(deck.classId))} · ${cs.length} card${cs.length===1?'':'s'}</span></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-fc="study" ${cs.length?'':'disabled'}>Study</button><button class="btn secondary" data-fc="quiz" ${cs.length>=4?'':'disabled title="A quiz needs at least 4 cards"'}>Quiz me</button><button class="btn secondary" data-fc="add-card">+ Add card</button></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" data-fc="study" ${cs.length?'':'disabled'}>Study</button><button class="btn secondary" data-fc="quiz" ${cs.length>=4?'':'disabled title="A quiz needs at least 4 cards"'}>Quiz me</button>${cs.some(c=>c.last==='again')?`<button class="btn secondary" data-fc="review">Review again (${cs.filter(c=>c.last==='again').length})</button>`:''}<button class="btn secondary" data-fc="add-card">+ Add card</button><button class="btn secondary" data-fc="export" ${cs.length?'':'disabled'}>Export</button></div></div>
     <details class="bulk"><summary>Add many cards at once</summary><p class="muted" style="margin:8px 0 0">One card per line, term and definition split by a dash, like <b>Nucleus - Holds the cell's DNA</b></p><textarea class="field" id="bulkCards" placeholder="Term - Definition"></textarea><button class="btn secondary" data-fc="bulk">Add these cards</button></details>
-    <div class="list">${cs.length?cs.map(c=>`<div class="item"><div style="flex:1;min-width:0"><h4>${safe(c.q)}</h4><p>${safe(c.a)}</p></div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${c.last==='got'?'<span class="tag priority-low">Got it</span>':c.last==='again'?'<span class="tag priority-medium">Review</span>':''}<button class="small" data-fc="del-card" data-id="${c.id}">Delete</button></div></div>`).join(''):'<div class="empty">This deck is empty. Add a card to start.</div>'}</div>
+    <div class="list">${cs.length?cs.map(c=>`<div class="item"><div style="flex:1;min-width:0"><h4>${safe(c.q)}</h4><p>${safe(c.a)}</p></div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${c.last==='got'?'<span class="tag priority-low">Got it</span>':c.last==='again'?'<span class="tag priority-medium">Review</span>':''}<button class="small" data-fc="edit-card" data-id="${c.id}">Edit</button><button class="small" data-fc="del-card" data-id="${c.id}">Delete</button></div></div>`).join(''):'<div class="empty">This deck is empty. Add a card to start.</div>'}</div>
     <p style="margin:15px 0 0;text-align:right"><button class="text-btn" data-fc="del-deck">Delete this deck</button></p></div>`;
 }
 function studyView(){
   const total=S.total,done=total-S.queue.length;
   if(!S.queue.length)return `<div class="card" style="text-align:center"><h3>Deck finished ✦</h3><p class="muted" style="margin:10px 0 16px">${total} cards. You marked Again ${S.again} time${S.again===1?'':'s'}.</p><div class="flash-actions"><button class="btn" data-fc="study">Study again</button><button class="btn secondary" data-fc="exit">Back to deck</button></div></div>`;
   const c=fc.cards.find(x=>x.id===S.queue[0]);
-  return `<div class="card"><div class="card-head"><h3>Study mode</h3><span class="muted">${done} of ${total} learned</span></div><div class="progress" style="margin:0 0 16px"><span style="width:${done/total*100}%"></span></div>
-    <button type="button" class="flash${S.flipped?' back':''}" data-fc="flip"><span class="flash-side">${S.flipped?'ANSWER':'QUESTION'}</span><span class="flash-text">${safe(S.flipped?c.a:c.q)}</span><span class="muted">${S.flipped?'':'Tap to flip'}</span></button>
+  return `<div class="card"><div class="card-head"><h3>${S.review?'Review again':'Study mode'}</h3><span class="muted">${done} of ${total} learned</span></div><div class="progress" style="margin:0 0 16px"><span style="width:${done/total*100}%"></span></div>
+    <button type="button" class="flash${S.flipped?' back':''}${S.turn?' turn':''}" data-fc="flip"><span class="flash-side">${S.flipped?'ANSWER':'QUESTION'}</span><span class="flash-text">${safe(S.flipped?c.a:c.q)}</span><span class="muted">${S.flipped?'':'Tap to flip'}</span></button>
     <div class="flash-actions" style="margin-top:16px">${S.flipped?'<button class="btn secondary" data-fc="again">Again</button><button class="btn" data-fc="got">Got it</button>':'<button class="btn" data-fc="flip">Show answer</button>'}</div>
     <p style="margin:14px 0 0;text-align:center"><button class="text-btn" data-fc="exit">Stop studying</button></p></div>`;
 }
@@ -1103,14 +1104,18 @@ $('#page-flashcards').addEventListener('click',e=>{
   const b=e.target.closest('[data-fc]');if(!b)return;
   switch(b.dataset.fc){
     case 'study':{const ids=deckCards(deckSel).map(c=>c.id);S={mode:'study',deckId:deckSel,queue:shuffle(ids),total:ids.length,flipped:false,again:0};break}
-    case 'flip':S.flipped=!S.flipped;break;
-    case 'got':{const c=fc.cards.find(x=>x.id===S.queue.shift());if(c)c.last='got';S.flipped=false;saveFc();break}
-    case 'again':{const id=S.queue.shift();S.queue.push(id);const c=fc.cards.find(x=>x.id===id);if(c)c.last='again';S.again++;S.flipped=false;saveFc();break}
+    case 'review':{const ids=deckCards(deckSel).filter(c=>c.last==='again').map(c=>c.id);if(!ids.length)break;S={mode:'study',deckId:deckSel,queue:shuffle(ids),total:ids.length,flipped:false,again:0,review:true};break}
+    case 'flip':S.flipped=!S.flipped;S.turn=true;break;
+    case 'edit-card':{const c=fc.cards.find(x=>x.id===+b.dataset.id);if(!c)return;openModal('card');editCard=c.id;$('#modalTitle').textContent='Edit flashcard';const el=$('#modalForm').elements;el.q.value=c.q;el.a.value=c.a;el.q.focus();return}
+    case 'export':{const d=fc.decks.find(x=>x.id===deckSel),cs=deckCards(deckSel);if(!d||!cs.length)break;const one=t=>String(t).replace(/\s*\n\s*/g,' ').replace(/\|/g,'/'),text=cs.map(c=>`Q: ${one(c.q)} | A: ${one(c.a)}`).join('\n')+'\n';
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=(d.name.replace(/[^\w -]+/g,'').trim()||'flashcards')+'.txt';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast(`Exported ${cs.length} card${cs.length===1?'':'s'}. Paste the file's text into Make flashcards from text to bring them back.`);break}
+    case 'got':{const c=fc.cards.find(x=>x.id===S.queue.shift());if(c)c.last='got';S.flipped=false;S.turn=false;saveFc();break}
+    case 'again':{const id=S.queue.shift();S.queue.push(id);const c=fc.cards.find(x=>x.id===id);if(c)c.last='again';S.again++;S.flipped=false;S.turn=false;saveFc();break}
     case 'quiz':startQuiz();break;
     case 'pick':{const q=S.qs[S.i];q.pick=q.opts[+b.dataset.k];break}
     case 'next':S.i++;break;
     case 'exit':S=null;break;
-    case 'add-card':openModal('card');return;
+    case 'add-card':editCard=null;openModal('card');return;
     case 'bulk':{const rows=$('#bulkCards').value.split('\n').map(l=>l.split(/\s+[-–—:]\s+|\t/)).filter(p=>p.length>=2&&p[0].trim()&&p.slice(1).join(' - ').trim());
       rows.forEach(p=>fc.cards.push({id:newId(),deckId:deckSel,q:p[0].trim(),a:p.slice(1).join(' - ').trim(),last:null}));saveFc();
       toast(rows.length?`Added ${rows.length} card${rows.length===1?'':'s'}.`:'No cards found. Use "Term - Definition" on each line.');break}
@@ -1120,7 +1125,7 @@ $('#page-flashcards').addEventListener('click',e=>{
   }
   renderFlash();
 });
-$('#addDeck').onclick=()=>openModal('deck');
+let editCard=null;$('#addDeck').onclick=()=>openModal('deck');
 
 // New deck and new card use the template's existing modal.
 const baseOpen=openModal;
@@ -1136,7 +1141,7 @@ $('#modalForm').addEventListener('submit',e=>{
   if(mode!=='deck'&&mode!=='card')return;
   const d=Object.fromEntries(new FormData(e.target).entries());
   if(mode==='deck'){const deck={id:newId(),name:d.name.trim(),classId:+d.classId};fc.decks.push(deck);deckSel=deck.id;S=null;toast('Deck created.')}
-  else{fc.cards.push({id:newId(),deckId:deckSel,q:d.q.trim(),a:d.a.trim(),last:null});toast('Card added.')}
+  else{const old=editCard==null?null:fc.cards.find(x=>x.id===editCard);editCard=null;if(old){old.q=d.q.trim()||old.q;old.a=d.a.trim()||old.a;toast('Card updated.')}else{fc.cards.push({id:newId(),deckId:deckSel,q:d.q.trim(),a:d.a.trim(),last:null});toast('Card added.')}}
   saveFc();mode='';renderFlash();
 });
 
@@ -1147,8 +1152,8 @@ const T={mode:'focus',len:1500,left:1500,end:null,iv:null,done:0};
 const CIRC=2*Math.PI*52,baseTitle=document.title;
 let audio=null,log=load(LKEY,{});
 if(typeof log!=='object'||!log)log={};
-const modeLen=m=>m==='focus'?+$('#focusLen').value*60:m==='short'?300:900;
-function stopTick(){clearInterval(T.iv);T.iv=null;letSleep()}
+const modeLen=m=>{const p=window.sfFocusPrefs?sfFocusPrefs():{short:5,long:15};return m==='focus'?+$('#focusLen').value*60:m==='short'?p.short*60:p.long*60};
+function stopTick(){clearInterval(T.iv);T.iv=null;letSleep();if(window.sfFocusSound)sfFocusSound(false)}
 /* Keep the screen on while the timer runs (Screen Wake Lock: Safari 16.4+, Chrome, Edge). The lock drops by itself when the
    page is hidden, so it is asked for again when the page comes back. */
 let wake=null;
@@ -1181,7 +1186,7 @@ function finish(){
   stopTick();chime();
   if(T.mode==='focus'){const m=Math.round(T.len/60),k=iso(new Date());log[k]=(log[k]||0)+m;store(LKEY,log);T.done++;
     const tk=tasks.find(t=>String(t.id)===$('#focusTask').value),next=T.done%4===0?'long':'short';setMode(next);
-    const msg=`Nice work! ${m} minutes${tk?' on '+tk.title:''} logged. Time for a ${next==='long'?'15':'5'}-minute break.`;
+    if(window.sfFocusDone)sfFocusDone(m,tk?tk.title:'');const msg=`Nice work! ${m} minutes${tk?' on '+tk.title:''} logged. Time for a ${Math.round(T.len/60)}-minute break.`;
     $('#timerMsg').textContent=msg;toast('Focus session complete ✦');notifyEnd('Focus session complete',msg)}
   else{setMode('focus');$('#timerMsg').textContent='Break over. Ready for the next focus session?';notifyEnd('Break over','Ready for the next focus session?')}
   renderLog();
@@ -1189,7 +1194,7 @@ function finish(){
 $('#startTimer').onclick=()=>{
   try{audio=audio||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
   if(T.iv){stopTick();T.left=Math.max(0,Math.ceil((T.end-Date.now())/1000));$('#startTimer').textContent='Resume';$('#timerMsg').textContent='Paused.';drawTimer();return}
-  T.end=Date.now()+T.left*1000;T.iv=setInterval(tick,250);$('#startTimer').textContent='Pause';
+  T.end=Date.now()+T.left*1000;T.iv=setInterval(tick,250);$('#startTimer').textContent='Pause';if(window.sfFocusSound)sfFocusSound(T.mode==='focus');
   $('#timerMsg').textContent=(T.mode==='focus'?'Focus time. One thing at a time.':'Take a real break. Stand up and stretch.')+awakeNote();drawTimer();keepAwake();
 };
 $('#resetTimer').onclick=()=>{setMode(T.mode);$('#timerMsg').textContent='Timer reset.'};
@@ -3331,6 +3336,38 @@ document.addEventListener('click',e=>{const d=e.target.closest('[data-session-do
     pick.forEach(o=>{while(sessions.some(s=>s.id===id))id++;sessions.push({id:id++,title:o.title.slice(0,200),subject:o.subject,date:o.date,time:o.time,duration:o.duration,note:'',taskId:o.taskId})});
     $('#suggestDlg').close();render();toast(pick.length?`${pick.length} study session${pick.length===1?'':'s'} added.`:'Nothing was ticked.')}});
 const r0=render;render=function(){r0();stats()};stats();
+})();
+</script>
+<script>
+/* Focus Timer, part two: the student's own lengths, a daily goal, a list of finished sessions, a generated sound, and a screen with only the timer. */
+(function(){
+const PREFS=coll('studyflowFocusPrefs',{},3),LOG=coll('studyflowFocusLog',[],3),KEEP=200,SOUNDS=['off','rain','brown','white'];
+const num=(v,lo,hi,d)=>{const n=Math.round(+v);return n>=lo&&n<=hi?n:d};
+const prefs=()=>{const p=PREFS.get();return{focus:num(p.focus,5,180,0),short:num(p.short,1,30,5),long:num(p.long,5,60,15),goal:num(p.goal,1,600,0),sound:SOUNDS.includes(p.sound)?p.sound:'off'}};
+window.sfFocusPrefs=prefs;
+function lenList(){const sel=$('#focusLen'),p=prefs(),was=sel.value;$$('#focusLen option[data-own]').forEach(o=>o.remove());
+  if(p.focus&&![...sel.options].some(o=>+o.value===p.focus)){const o=new Option(`${p.focus} minutes (mine)`,p.focus);o.dataset.own='1';sel.add(o)}
+  if(p.focus)sel.value=String(p.focus);else if(![...sel.options].some(o=>o.value===was))sel.value='25';
+  if(sel.value!==was&&!__focus.T.iv&&__focus.T.mode==='focus')sel.dispatchEvent(new Event('change'))}
+function ui(){const p=prefs();$('#fpFocus').value=p.focus||'';$('#fpShort').value=p.short;$('#fpLong').value=p.long;$('#fpGoal').value=p.goal||'';$('#fpSound').value=p.sound}
+function draw(){const p=prefs();let day={};try{day=JSON.parse(localStorage.getItem('studyflowFocus'))||{}}catch(e){}const done=Math.max(0,Math.round(+day[iso(new Date())]||0));
+  $('#focusGoal').innerHTML=p.goal?`<div class="goal-bar" style="margin-top:12px"><span style="width:${Math.min(100,done/p.goal*100)}%"></span></div><p class="muted" id="focusGoalText" style="margin:0 0 6px;font-size:12.5px">${done>=p.goal?`Daily goal reached: ${done} of ${p.goal} minutes.`:`${done} of ${p.goal} minutes today. ${p.goal-done} to go.`}</p>`:'';
+  const rows=LOG.get().filter(x=>x&&x.at).slice(-8).reverse();
+  $('#focusHistory').innerHTML=rows.length?rows.map(x=>`<div class="kv"><span>${safe(new Date(x.at).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))} · ${safe(new Date(x.at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}))}${x.task?' · '+safe(x.task):''}</span><b>${Math.round(+x.min||0)} min</b></div>`).join(''):'<p class="muted" style="margin:8px 0 0;font-size:13px">Finished focus sessions are listed here.</p>'}
+window.sfFocusDone=(min,task)=>{LOG.update(v=>{v.push({at:Date.now(),min,task:String(task||'').slice(0,80)});if(v.length>KEEP)v.splice(0,v.length-KEEP)});draw()};
+// The sound is made here from noise, so nothing is downloaded. It plays only while a focus timer runs.
+let ctx=null,src=null;
+window.sfFocusSound=on=>{try{if(src){src.stop();src.disconnect();src=null}const kind=prefs().sound;if(!on||kind==='off')return;ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();
+  const n=ctx.sampleRate*2,buf=ctx.createBuffer(1,n,ctx.sampleRate),d=buf.getChannelData(0);let last=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;if(kind==='white')d[i]=w*.5;else{last=(last+.02*w)/1.02;d[i]=last*3.5}}
+  src=ctx.createBufferSource();src.buffer=buf;src.loop=true;const f=ctx.createBiquadFilter(),g=ctx.createGain();f.type=kind==='rain'?'highpass':'lowpass';f.frequency.value=kind==='rain'?700:kind==='brown'?500:8000;g.gain.value=kind==='rain'?.5:.12;
+  src.connect(f).connect(g).connect(ctx.destination);src.start();window.sfFocusSoundOn=kind}catch(e){src=null}finally{if(!src)window.sfFocusSoundOn=''}};
+const only=on=>{document.documentElement.classList.toggle('focus-only',on);const b=$('#focusOnly');b.textContent=on?'Leave focus screen':'Focus screen';b.setAttribute('aria-pressed',on?'true':'false')};
+$('#focusOnly').onclick=()=>only(!document.documentElement.classList.contains('focus-only'));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.documentElement.classList.contains('focus-only'))only(false)});
+const go0=go;go=function(p){if(p!=='focus')only(false);go0(p)};
+['fpFocus','fpShort','fpLong','fpGoal','fpSound'].forEach(id=>$('#'+id).addEventListener('change',()=>{PREFS.update(v=>{const f=+$('#fpFocus').value,g=+$('#fpGoal').value;if(num(f,5,180,0))v.focus=num(f,5,180,0);else delete v.focus;v.short=num($('#fpShort').value,1,30,5);v.long=num($('#fpLong').value,5,60,15);if(num(g,1,600,0))v.goal=num(g,1,600,0);else delete v.goal;v.sound=SOUNDS.includes($('#fpSound').value)?$('#fpSound').value:'off'});
+  ui();lenList();const T=__focus.T;if(!T.iv&&T.mode!=='focus')$(`[data-tmode="${T.mode}"]`).click();if(id==='fpSound'&&T.iv)sfFocusSound(T.mode==='focus');draw()}));
+ui();lenList();draw();const r0=render;render=function(){r0();draw()};
 })();
 </script>
 </body></html>
