@@ -1154,6 +1154,57 @@ async function main() {
       check("[cats] clearing the category removes it, its filter, and falls back to all plans", !("cat" in (await A.ls("studyflowEvents")).find((e) => e.id === 2)) && !(await chips()).includes("Goal") && (await shown()).length === 3, JSON.stringify([await chips(), await shown()]));
     });
 
+    await scenario("[style] text size, corners, cards, background, sidebar, and previewing a design", async () => {
+      await A.fresh(NEW, {});
+      await A.nav("settings");
+      await A.click('[data-set-tab="appearance"]');
+      const look = () => A.ev(`(() => { const c = getComputedStyle(document.querySelector("#styleCard")), b = getComputedStyle(document.body), m = getComputedStyle(document.querySelector("main")); return { radius: c.borderTopLeftRadius, shadow: c.boxShadow === "none" ? "none" : c.boxShadow.includes("inset") ? "outline" : "shadow", bg: b.backgroundImage.includes("radial-gradient(") && b.backgroundSize.includes("22px") ? "dots" : b.backgroundImage === "none" ? "plain" : "gradient", zoom: m.zoom, side: Math.round(document.querySelector("aside").getBoundingClientRect().width), label: Math.round(document.querySelector('.nav[data-page="dashboard"] span:last-child').getBoundingClientRect().width) }; })()`);
+      const base = await look();
+      check("[style] the usual look: rounded cards with a shadow, a gradient, normal size, a full sidebar", parseFloat(base.radius) > 12 && base.shadow === "shadow" && base.bg === "gradient" && base.zoom === "1" && base.side > 200 && base.label > 20, JSON.stringify(base));
+      check("[style] each row marks the usual choice", same(await A.texts("#styleCard .seg button.on"), ["Normal", "Rounded", "Soft shadow", "Gradient", "Icons and names"]), JSON.stringify(await A.texts("#styleCard .seg button.on")));
+      for (const [k, v] of [["size", "l"], ["corners", "square"], ["cards", "outline"], ["bg", "dots"], ["side", "compact"]]) await A.click(`[data-style="${k}"] [data-v="${v}"]`);
+      const changed = await look();
+      check("[style] every choice changes the page at once", changed.radius === "7px" && changed.shadow === "outline" && changed.bg === "dots" && changed.zoom === "1.12" && changed.side < 100 && changed.label <= 1, JSON.stringify(changed));
+      await A.reload();
+      const kept = await look();
+      check("[style] the choices are saved and applied again after a reload", same(kept, changed) && same(await A.ls("studyflowStyle"), { size: "l", corners: "square", cards: "outline", bg: "dots", side: "compact" }), JSON.stringify([kept, await A.ls("studyflowStyle")]));
+      if (SHOTS) { await A.shot(path.join(SHOTS, "style-changed-1280.png"), 1280, 900); await A.shot(path.join(SHOTS, "style-changed-393.png"), 393, 852); }
+      await A.nav("settings");
+      await A.click('[data-set-tab="appearance"]');
+      await A.click('[data-style="cards"] [data-v="flat"]');
+      await A.click('[data-style="bg"] [data-v="plain"]');
+      const flat = await look();
+      check("[style] flat cards and a plain background", flat.shadow === "none" && flat.bg === "plain", JSON.stringify(flat));
+      for (const [k, v] of [["size", "m"], ["corners", "round"], ["cards", "soft"], ["bg", "gradient"], ["side", "full"]]) await A.click(`[data-style="${k}"] [data-v="${v}"]`);
+      check("[style] choosing the usual ones again puts everything back and stores nothing extra", (({ radius, shadow, bg, zoom }) => parseFloat(radius) > 10 && shadow === base.shadow && bg === base.bg && zoom === base.zoom)(await look()) && same(await A.ls("studyflowStyle"), {}), JSON.stringify([await look(), await A.ls("studyflowStyle")]));
+
+      const names = await A.texts("#colorPresets [data-preset]");
+      check("[style] two more blue designs are offered", names.includes("Azure") && names.includes("Iris"), JSON.stringify(names));
+      const accent = () => A.ev(`getComputedStyle(document.documentElement).getPropertyValue("--blue").trim()`);
+      const stored = () => A.ev(`localStorage.getItem("studyflowColors")`);
+      const before = [await accent(), await stored()];
+      await A.click('[data-preview="on"]');
+      await A.click('#colorPresets [data-name="Azure"]');
+      check("[style] in preview mode a tapped design is drawn but not saved", (await accent()) === "#2f7fe0" && (await stored()) === before[1] && /looking at Azure/.test(await A.text("#previewText")), JSON.stringify([await accent(), await stored()]));
+      await A.click("#previewBack");
+      check("[style] Go back restores the saved design", (await accent()) === before[0] && (await stored()) === before[1] && (await A.ev(`document.querySelector("#previewBar").hidden`)) === true);
+      await A.click('#colorPresets [data-name="Iris"]');
+      await A.nav("dashboard");
+      check("[style] leaving the page during a preview also restores it", (await accent()) === before[0] && (await stored()) === before[1]);
+      await A.nav("settings");
+      await A.click('[data-set-tab="appearance"]');
+      await A.click('#colorPresets [data-name="Iris"]');
+      await A.click("#previewKeep");
+      check("[style] Keep it saves the design", (await accent()) === "#5b78e6" && JSON.parse(await stored()).accent === "#5b78e6" && (await A.ev(`document.querySelector('#colorPresets [data-name="Iris"]').classList.contains("active")`)) === true);
+      await A.reload();
+      await A.nav("settings");
+      await A.click('[data-set-tab="appearance"]');
+      check("[style] preview mode is remembered on this device only", (await A.ev(`document.querySelector('[data-preview="on"]').classList.contains("on")`)) === true && (await A.ev(`localStorage.getItem("sfLocal.previewDesigns")`)) === "true" && (await accent()) === "#5b78e6");
+      await A.click('[data-preview="off"]');
+      await A.click('#colorPresets [data-name="Sky"]');
+      check("[style] with preview off a tap applies at once, as before", JSON.parse(await stored()).accent === "#4f8fe8");
+    });
+
     await scenario("[notes] a Notes page by class and topic", async () => {
       await A.fresh(NEW, { studyflowData: { v: 1, displayName: "", sessions: [], classes: [{ id: 2001, name: "Math", teacher: "", icon: "M", grades: [], weights: {}, credits: 1, color: "#8b6fe0" }, { id: 2002, name: "Art", teacher: "", icon: "A", grades: [], weights: {}, credits: 1 }], tasks: [] } });
       check("[notes] nothing is saved before the first note", (await A.ev(`localStorage.getItem("studyflowNotes")`)) === null);
@@ -2066,7 +2117,7 @@ async function main() {
       const panel = () => A.ev(`document.querySelector("#setPanel-appearance").innerText`);
       await A.setMode("planning");
       await A.click('[data-set-tab="appearance"]');
-      check("[look] DayDream mode shows only its five color buttons and the light or dark switch in Settings", (await controls()) === 8 && (await A.count("#setPanel-appearance [data-dd-color]")) === 5 && (await A.count("#setPanel-appearance [data-look]")) === 3, `${await controls()} visible`);
+      check("[look] DayDream mode shows its five color buttons, the light or dark switch and the thirteen Style buttons in Settings", (await controls()) === 21 && (await A.count("#styleCard .seg button")) === 13 && (await A.count("#setPanel-appearance [data-dd-color]")) === 5 && (await A.count("#setPanel-appearance [data-look]")) === 3, `${await controls()} visible`);
       check("[look] Appearance says the DayDream color leaves the School and Work design alone", /Pick a color for DayDream/.test(await panel()) && /School and Work design is not changed/.test(await panel()), await panel());
       await A.click('[data-dd-color="mint"]');
       check("[look] studyflowColors is unchanged", (await A.ev(`localStorage.getItem("studyflowColors")`)) === saved);
