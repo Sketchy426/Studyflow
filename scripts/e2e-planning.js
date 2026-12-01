@@ -1774,6 +1774,25 @@ async function main() {
       });
     });
 
+    await scenario("[labels] every visible control has a name", async () => {
+      await A.fresh(NEW);
+      const unnamed = () => A.ev(`[...document.querySelectorAll("button, a[href], input:not([type=hidden]), select, textarea")].filter((e) => { const r = e.getBoundingClientRect(); if (!r.width || !r.height || getComputedStyle(e).visibility === "hidden") return false; const lab = e.labels && [...e.labels].map((l) => l.textContent.trim()).join(""); return !(e.textContent.trim() || e.getAttribute("aria-label") || e.getAttribute("aria-labelledby") || e.title || lab || e.placeholder || (e.type === "submit" && e.value)); }).map((e) => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + (e.className && typeof e.className === "string" ? "." + e.className.split(" ")[0] : "") + (e.name ? "[" + e.name + "]" : ""))`);
+      for (const m of ["school", "work", "planning"]) {
+        await A.click(`#wsSwitch [data-mode="${m}"]`);
+        const pages = await A.ev(`[...document.querySelectorAll("#nav .nav[data-page]")].filter((b) => !b.hidden).map((b) => b.dataset.page)`);
+        for (const pg of pages) {
+          await A.nav(pg);
+          const bad = await unnamed();
+          check(`[labels] ${m}/${pg}: every button, link and field has a name`, bad.length === 0, JSON.stringify(bad));
+          if (pg === "settings") for (const t of await A.ev(`[...document.querySelectorAll(".set-tab")].filter((b) => b.getBoundingClientRect().width).map((b) => b.dataset.setTab)`)) {
+            await A.click(`.set-tab[data-set-tab="${t}"]`);
+            const b2 = await unnamed();
+            check(`[labels] ${m}/settings/${t}: every button, link and field has a name`, b2.length === 0, JSON.stringify(b2));
+          }
+        }
+      }
+    });
+
     await scenario("[help] about, questions and a report in Settings", async () => {
       await A.fresh(NEW, {});
       await A.nav("settings");
