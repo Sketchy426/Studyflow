@@ -951,6 +951,54 @@ async function main() {
       if (SHOTS) { await A.shot(path.join(SHOTS, "whatif-1280.png"), 1280, 900); await A.nav("classes"); await A.click('[data-class-open="2001"]'); await A.shot(path.join(SHOTS, "class2-1280.png"), 1280, 900); await A.shot(path.join(SHOTS, "class2-393.png"), 393, 852); }
     });
 
+    await scenario("[plan2] study sessions: finish, edit, move, streak, and suggestions inside study times", async () => {
+      const dt = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
+      const day = (n) => { const d = dt(n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+      const T = (id, title, due, o) => ({ id, title, classId: 2001, type: "Homework", due: day(due), points: "", priority: "Medium", done: false, ...o });
+      await A.fresh(NEW, { studyflowData: { v: 1, displayName: "", classes: [{ id: 2001, name: "Math", teacher: "", icon: "M", grades: [], weights: {}, credits: 1 }],
+        sessions: [{ id: 1, title: "Yesterday review", subject: "Math", date: day(-1), time: "", duration: "30 minutes", note: "", done: true }, { id: 2, title: "Old one", subject: "Math", date: day(-2), time: "16:00", duration: "30 minutes", note: "keep me" }, { id: 3, title: "Has one already", subject: "Math", date: day(1), time: "16:00", duration: "45 minutes", note: "", taskId: 13 }],
+        tasks: [T(10, "Unit test", 3, { type: "Test" }), T(11, "Essay", 3, { est: 90 }), T(12, "Far away", 12), T(13, "Covered", 2), T(14, "Done thing", 2, { done: true }), T(15, "Put away", 2, { done: true, archived: 1 }), T(16, "Due today", 0)] },
+        studyflowFocus: { [day(-2)]: 25 } });
+      await A.nav("study");
+      check("[plan2] the streak counts days in a row with a finished session or focused minutes", /^Study streak: 2 days · /.test(await A.text("#studyStats")), await A.text("#studyStats"));
+      await A.click('[data-session-done="2"]');
+      check("[plan2] Done marks a session finished and keeps its note", (await A.ls("studyflowData")).sessions.find((x) => x.id === 2).done === true && (await A.ls("studyflowData")).sessions.find((x) => x.id === 2).note === "keep me" && (await A.ev(`document.querySelector('[data-session-done="2"]').closest(".session-item").classList.contains("done")`)) === true);
+      await A.click('[data-session-move="2"][data-by="1"]');
+      await A.click('[data-session-move="2"][data-by="1"]');
+      check("[plan2] the arrows move a session a day at a time, and the streak follows", (await A.ls("studyflowData")).sessions.find((x) => x.id === 2).date === day(0) && /^Study streak: 3 days/.test(await A.text("#studyStats")), await A.text("#studyStats"));
+      await A.click('[data-session-edit="3"]');
+      check("[plan2] Edit opens the session in the form", (await A.text("#modalTitle")) === "Edit study session" && (await A.value('#modalForm [name="title"]')) === "Has one already" && (await A.value('#modalForm [name="duration"]')) === "45 minutes");
+      await A.setValue('#modalForm [name="title"]', "Covered, part one");
+      await A.setValue('#modalForm [name="time"]', "18:30");
+      await A.submit("#modalForm");
+      await A.reload();
+      const s3 = (await A.ls("studyflowData")).sessions.find((x) => x.id === 3);
+      check("[plan2] the edit is saved in place, keeping its link to the assignment", s3.title === "Covered, part one" && s3.time === "18:30" && s3.taskId === 13 && (await A.ls("studyflowData")).sessions.length === 3, JSON.stringify(s3));
+
+      await A.nav("study");
+      await A.click("#suggestOpen");
+      const names = () => A.texts("#sgList .sg-row b");
+      check("[plan2] suggestions cover unfinished work due within 7 days that has no session yet", same(await names(), ["Work on Due today", "Study for Unit test", "Work on Essay"]), JSON.stringify(await names()));
+      const sug = () => A.ev("window.sfStudySuggest().map((o) => [o.title, o.date, o.time, o.duration])");
+      check("[plan2] each lands the day before it is due at the start time, with a break between two on one day", same(await sug(), [["Work on Due today", day(0), "16:40", "30 minutes"], ["Study for Unit test", day(2), "16:00", "45 minutes"], ["Work on Essay", day(2), "16:55", "90 minutes"]]), JSON.stringify(await sug()));
+      const dow = dt(2).getDay();
+      await A.click(`[data-sg-day="${dow}"]`);
+      await A.ev(`(() => { const i = document.querySelector("#sgStart"); i.value = "17:00"; i.dispatchEvent(new Event("change", { bubbles: true })); })()`);
+      check("[plan2] turning a day off moves its sessions to an earlier study day, and the start time is used", same((await sug()).slice(1).map((o) => [o[1], o[2]]), [[day(1), "19:25"], [day(1), "20:20"]]) && same(await A.ls("studyflowStudyTimes"), { days: [0, 1, 2, 3, 4, 5, 6].filter((n) => n !== dow), start: "17:00" }), JSON.stringify([await sug(), await A.ls("studyflowStudyTimes")]));
+      await A.click('[data-sg-pick="0"]');
+      await A.click("#sgAdd");
+      const all = (await A.ls("studyflowData")).sessions;
+      check("[plan2] Add selected adds only the ticked ones, linked to their assignments", all.length === 5 && same(all.slice(3).map((x) => [x.title, x.taskId, x.subject]), [["Study for Unit test", 10, "Math"], ["Work on Essay", 11, "Math"]]) && (await A.ev(`document.querySelector("#suggestDlg").open`)) === false, JSON.stringify(all.slice(3)));
+      await A.click("#suggestOpen");
+      check("[plan2] work that now has a session is not suggested again", same(await names(), ["Work on Due today"]), JSON.stringify(await names()));
+      for (let i = 0; i < 7; i++) if (i !== (dow + 1) % 7 && i !== dow) await A.click(`[data-sg-day="${i}"]`);
+      await A.click(`[data-sg-day="${(dow + 1) % 7}"]`);
+      check("[plan2] the last study day cannot be turned off", (await A.ls("studyflowStudyTimes")).days.length === 1);
+      if (SHOTS) await A.shot(path.join(SHOTS, "suggest-393.png"), 393, 852);
+      await A.click("#sgCancel");
+      if (SHOTS) { await A.shot(path.join(SHOTS, "study2-1280.png"), 1280, 900); await A.shot(path.join(SHOTS, "study2-393.png"), 393, 852); }
+    });
+
     await scenario("[notes] a Notes page by class and topic", async () => {
       await A.fresh(NEW, { studyflowData: { v: 1, displayName: "", sessions: [], classes: [{ id: 2001, name: "Math", teacher: "", icon: "M", grades: [], weights: {}, credits: 1, color: "#8b6fe0" }, { id: 2002, name: "Art", teacher: "", icon: "A", grades: [], weights: {}, credits: 1 }], tasks: [] } });
       check("[notes] nothing is saved before the first note", (await A.ev(`localStorage.getItem("studyflowNotes")`)) === null);
