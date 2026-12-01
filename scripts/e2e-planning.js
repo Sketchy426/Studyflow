@@ -919,10 +919,10 @@ async function main() {
       check("[class2] room and teacher email show under the class name", /Ms\. Lee · Room B12 · lee@school\.example/.test(await A.text("#cdTeacher")) && (await A.count('#cdTeacher a[href="mailto:lee@school.example"]')) === 1, await A.text("#cdTeacher"));
       await A.reload();
       const c = (await A.ls("studyflowData")).classes.find((x) => x.id === 2001);
-      check("[class2] they survive a reload", c.room === "B12" && c.email === "lee@school.example" && c.links.length === 2 && c.goal === 90, JSON.stringify(c));
+      check("[class2] they survive a reload", c.room === "B12" && c.email === "lee@school.example" && !("links" in c) && (await A.ls("studyflowResources")).filter((r) => r.classId === 2001).length === 2 && c.goal === 90, JSON.stringify(c));
       await A.nav("classes");
       await A.click('[data-class-open="2001"]');
-      await A.click('[data-cd-unlink="0"]');
+      await A.click("#cdLinks [data-cd-unlink]");
       check("[class2] a link can be removed", same((await links()).map((l) => l[0]), ["khanacademy.org"]));
       await A.click("[data-cd-study]");
       check("[class2] Plan a study session opens the form set to this class", (await A.text("#modalTitle")) === "Add study session" && (await A.value('#modalForm [name="subject"]')) === "Math" && (await A.value('#modalForm [name="date"]')) === day(0) && (await A.ev(`document.querySelector("#classDlg").open`)) === false);
@@ -1203,6 +1203,87 @@ async function main() {
       await A.click('[data-preview="off"]');
       await A.click('#colorPresets [data-name="Sky"]');
       check("[style] with preview off a tap applies at once, as before", JSON.parse(await stored()).accent === "#4f8fe8");
+    });
+
+    await scenario("[new] Resources, Achievements and Notifications", async () => {
+      const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+      const T = (id, title, due, o) => ({ id, title, classId: 2001, type: "Homework", due: day(due), points: "", priority: "Medium", done: false, ...o });
+      await A.fresh(NEW, { studyflowData: { v: 1, displayName: "", classes: [{ id: 2001, name: "Math", teacher: "", icon: "M", grades: [], weights: {}, credits: 1, links: [{ title: "Old textbook", url: "https://example.com/old" }] }, { id: 2002, name: "Art", teacher: "", icon: "A", grades: [], weights: {}, credits: 1 }],
+        sessions: [{ id: 1, title: "Review", subject: "Math", date: day(1), time: "16:00", duration: "30 minutes", note: "" }],
+        tasks: [T(1, "Late sheet", -2), T(2, "Today sheet", 0), T(3, "Far sheet", 9), T(4, "Unit test", 6, { type: "Test" }), T(5, "Finished", -1, { done: true }), T(6, "Put away", -3, { done: true, archived: 1, wasDone: false })] },
+        studyflowEvents: [{ id: 9, title: "Beach day", date: day(5), start: "", end: "", note: "", type: "trip", place: "", icon: "plane", mode: "planning" }],
+        studyflowFocus: { [day(-1)]: 70 } });
+      check("[new] the sidebar has Resources and Achievements", (await A.texts("#nav .nav:not([hidden]) span:last-child")).join("|").includes("Flashcards|Resources") && (await A.texts("#nav .nav:not([hidden]) span:last-child")).includes("Achievements"), JSON.stringify(await A.texts("#nav .nav:not([hidden]) span:last-child")));
+
+      await A.nav("resources");
+      check("[new] a link saved on a class earlier has moved to Resources, once", (await A.text("#pageTitle")) === "Resources" && same(await A.texts("#resGrid h3"), ["Old textbook"]) && !("links" in (await A.ls("studyflowData")).classes[0]) && (await A.ls("studyflowResources")).length === 1, JSON.stringify(await A.ls("studyflowResources")));
+      await A.click("#resAdd");
+      await A.setValue('#resForm [name="title"]', "Color wheel <b>");
+      await A.setValue('#resForm [name="url"]', "javascript:alert(1)");
+      await A.ev(`document.querySelector("#resForm").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))`);
+      check("[new] a link that is not a web address is refused with a reason", /not a web address/.test(await A.text("#resMsg")) && (await A.ls("studyflowResources")).length === 1);
+      await A.setValue('#resForm [name="url"]', "https://example.com/wheel");
+      await A.setValue('#resForm [name="tags"]', "reference, exam , ");
+      await A.setValue('#resForm [name="desc"]', "Use for the poster");
+      await A.ev(`document.querySelector('#resForm [name="classId"]').value = "2002"`);
+      await A.submit("#resForm");
+      const card = await A.ev(`(() => { const c = document.querySelector("#resGrid .res-card"); const a = c.querySelector("h3 a"); return [a.textContent, a.getAttribute("href"), a.target, [...c.querySelectorAll(".tag")].map((t) => t.textContent), c.querySelector("p").textContent]; })()`);
+      check("[new] a resource shows its name as a safe link, its class, tags and description", same(card, ["Color wheel <b>", "https://example.com/wheel", "_blank", ["Art", "#reference", "#exam"], "Use for the poster"]), JSON.stringify(card));
+      await A.click('[data-res-tag="exam"]');
+      check("[new] a tag filters the list", same(await A.texts("#resGrid h3"), ["Color wheel <b>"]));
+      await A.click('[data-res-tag="exam"]');
+      await A.setValue("#resSearch", "textbook");
+      check("[new] search filters the list", same(await A.texts("#resGrid h3"), ["Old textbook"]));
+      await A.setValue("#resSearch", "");
+      check("[new] universal search finds a resource", (await A.ev(`window.sfSearch("poster").map((h) => h.kind + ":" + h.title)`)).join() === "Resource:Color wheel <b>");
+      await A.reload();
+      await A.nav("classes");
+      await A.click('[data-class-open="2002"]');
+      check("[new] the class view lists the same resource", same(await A.texts("#cdLinks a"), ["Color wheel <b>"]));
+      await A.click("#classClose");
+      await A.nav("resources");
+      await A.click("#resGrid [data-res-edit]");
+      await A.setValue('#resForm [name="title"]', "Color wheel");
+      await A.submit("#resForm");
+      check("[new] a resource can be edited in place", (await A.texts("#resGrid h3")).includes("Color wheel") && (await A.ls("studyflowResources")).length === 2);
+      await A.click("#resGrid [data-res-edit]");
+      await A.click("#resDelete");
+      check("[new] a deleted resource goes to Recently deleted", (await A.ls("studyflowResources")).length === 1 && (await A.ls("studyflowTrash"))[0].kind === "resource");
+      await A.nav("settings");
+      await A.click('[data-set-tab="data"]');
+      await A.click("#trashList [data-restore]");
+      check("[new] and can be restored", (await A.ls("studyflowResources")).length === 2);
+
+      await A.nav("achievements");
+      const got = () => A.ev(`[...document.querySelectorAll("#achGrid .ach.got")].map((a) => a.dataset.ach)`);
+      check("[new] achievements already reached are marked earned, others show progress", same(await got(), ["first", "hour"]) && (await A.text("#achCount")) === "2 of 15 earned" && /1 of 10/.test(await A.text('[data-ach="ten"]')) && /70 of 600/.test(await A.text('[data-ach="tenhours"]')), JSON.stringify([await got(), await A.text('[data-ach="ten"]')]));
+      await A.ev(`(() => { localStorage.setItem("studyflowFocus", "{}"); })()`);
+      await A.reload();
+      await A.nav("achievements");
+      check("[new] an earned achievement stays earned when the numbers later drop", (await got()).includes("hour") && /Earned/.test(await A.text('[data-ach="hour"]')));
+
+      const list = () => A.ev(`window.sfNotices().map((n) => n.title + (n.late ? "!" : ""))`);
+      check("[new] notifications list overdue work first, then by day, without far, finished or archived work", same(await list(), ["Late sheet!", "Today sheet", "Review", "Beach day", "Unit test"]), JSON.stringify(await list()));
+      check("[new] the bell counts what needs attention now", (await A.text("#bellCount")) === "2" && (await A.ev(`document.querySelector("#bellOpen").getAttribute("aria-label")`)) === "Notifications, 2 need attention");
+      await A.click("#bellOpen");
+      check("[new] the list opens with a way to open school items and no button for another workspace", (await A.count("#bellList .bell-row")) === 5 && (await A.count("#bellList [data-bell-go]")) === 4 && /No reminders of your own yet/.test(await A.text("#bellMine")));
+      await A.setValue('#bellAdd [name="title"]', "Bring the permission slip");
+      await A.setValue('#bellAdd [name="date"]', day(0));
+      await A.submit("#bellAdd");
+      await A.setValue('#bellAdd [name="title"]', "Later thing");
+      await A.setValue('#bellAdd [name="date"]', day(4));
+      await A.submit("#bellAdd");
+      check("[new] my own reminder due today joins the top of the list and the count", (await list())[0] === "Bring the permission slip" && (await A.text("#bellCount")) === "3" && !(await list()).includes("Later thing") && (await A.count("#bellMine .bell-row")) === 2, JSON.stringify(await list()));
+      await A.click("#bellMine [data-bell-done]");
+      check("[new] marking it done takes it off the list", !(await list()).includes("Bring the permission slip") && (await A.text("#bellCount")) === "2");
+      await A.reload();
+      check("[new] reminders survive a reload", (await A.ls("studyflowCustomReminders")).length === 2 && (await A.ls("studyflowCustomReminders")).find((r) => r.title === "Bring the permission slip").done === true);
+      await A.click("#bellOpen");
+      if (SHOTS) { await A.shot(path.join(SHOTS, "bell-1280.png"), 1280, 900); await A.shot(path.join(SHOTS, "bell-393.png"), 393, 852); }
+      await A.click('#bellMine [data-bell-del]');
+      await A.click('#bellList [data-bell-go="assignments"]');
+      check("[new] Open goes to the page and closes the list", (await A.text("#pageTitle")) === "Assignments" && (await A.ev(`document.querySelector("#bellDlg").open`)) === false && (await A.ls("studyflowCustomReminders")).length === 1);
+      if (SHOTS) { await A.nav("achievements"); await A.shot(path.join(SHOTS, "achievements-1280.png"), 1280, 900); await A.nav("resources"); await A.shot(path.join(SHOTS, "resources-1280.png"), 1280, 900); }
     });
 
     await scenario("[notes] a Notes page by class and topic", async () => {
@@ -1733,7 +1814,7 @@ async function main() {
 
       await section("every sidebar button opens its page", async () => {
         const expected = {
-          school: { dashboard: "Dashboard", calendar: "Calendar", assignments: "Assignments", classes: "My Classes", grades: "Grade Tracker", notes: "Notes", flashcards: "Flashcards", study: "Planner", focus: "Focus Timer", assistant: "AI", settings: "Settings" },
+          school: { dashboard: "Dashboard", calendar: "Calendar", assignments: "Assignments", classes: "My Classes", grades: "Grade Tracker", notes: "Notes", flashcards: "Flashcards", resources: "Resources", study: "Planner", focus: "Focus Timer", achievements: "Achievements", assistant: "AI", settings: "Settings" },
           work: { dashboard: "Dashboard", calendar: "Calendar", work: "Work", assistant: "AI", settings: "Settings" },
           planning: { dashboard: "Hey there, planner!", plan: "Your plans", calendar: "Your calendar", checklists: "Checklists", budget: "Budget Planner", journal: "Your journal", assistant: "AI", settings: "Settings" },
         };
@@ -1996,7 +2077,7 @@ async function main() {
       await section("empty pages explain themselves", async () => {
         await A.fresh(NEW, { studyflowData: { v: 1, displayName: "", sessions: [], classes: [], tasks: [] } });
         const areas = {
-          school: { dashboard: ["#dashboardTasks", "#dashboardClasses"], calendar: ["#calDay"], assignments: ["#assignmentList"], classes: ["#classGrid"], grades: ["#gradeCards", "#barsBody", "#linesBody", "#calcBody", "#gpaRows", "#gradeRows"], notes: ["#noteGrid"], flashcards: ["#deckGrid"], study: ["#studyList"], focus: ["#page-focus"], assistant: ["#page-assistant"], settings: ["#page-settings"] },
+          school: { dashboard: ["#dashboardTasks", "#dashboardClasses"], calendar: ["#calDay"], assignments: ["#assignmentList"], classes: ["#classGrid"], grades: ["#gradeCards", "#barsBody", "#linesBody", "#calcBody", "#gpaRows", "#gradeRows"], notes: ["#noteGrid"], flashcards: ["#deckGrid"], resources: ["#resGrid"], study: ["#studyList"], focus: ["#page-focus"], achievements: ["#achGrid"], assistant: ["#page-assistant"], settings: ["#page-settings"] },
           work: { dashboard: ["#dashWorkList"], calendar: ["#calDay"], work: ["#shiftList", "#jobList", "#workTodoList"], assistant: ["#page-assistant"], settings: ["#page-settings"] },
           planning: { dashboard: ["#dashMemories", "#dashPlanGrid"], plan: ["#planGrid"], calendar: ["#calDay"], checklists: ["#page-checklists"], budget: ["#budgetPage"], journal: ["#memoryGrid"], assistant: ["#page-assistant"], settings: ["#page-settings"] },
         };
@@ -2082,7 +2163,7 @@ async function main() {
     await scenario("[shell] grouped sidebar and a workspace switcher", async () => {
       const groups = () => A.ev(`[...document.querySelector("#nav").children].filter((el) => !el.hidden && el.getBoundingClientRect().height > 0).map((el) => el.matches(".nav[data-page]") ? el.lastElementChild.textContent : "?" + el.className + ":" + el.textContent)`);
       await A.fresh(NEW, {});
-      check("[shell] StudyFlow lists its pages in order with no headings between them", same(await groups(), ["Dashboard", "Calendar", "All Assignments", "My Classes", "Grade Tracker", "Notes", "Flashcards", "Study Planner", "Focus Timer", "AI Study Assistant", "Settings"]), JSON.stringify(await groups()));
+      check("[shell] StudyFlow lists its pages in order with no headings between them", same(await groups(), ["Dashboard", "Calendar", "All Assignments", "My Classes", "Grade Tracker", "Notes", "Flashcards", "Resources", "Study Planner", "Focus Timer", "Achievements", "AI Study Assistant", "Settings"]), JSON.stringify(await groups()));
       check("[shell] the switcher shows the current workspace", same(await A.ev(`[...document.querySelectorAll("#wsSwitch button")].map((b) => [b.textContent, b.getAttribute("aria-pressed")])`), [["School", "true"], ["Work", "false"], ["DayDream", "false"]]));
       await A.click('#wsSwitch [data-mode="planning"]');
       check("[shell] the switcher opens DayDream and saves it", (await A.ev(`localStorage.getItem("studyflowMode")`)) === "planning" && (await A.text(".brand b")) === "DayDream");
