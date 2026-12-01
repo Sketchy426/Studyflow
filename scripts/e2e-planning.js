@@ -736,6 +736,7 @@ async function main() {
       const next = data.find((t) => t.title === "Weekly quiz" && !t.done);
       check("[more] finishing a weekly assignment adds the next one a week later with its settings and unticked steps", !!next && next.due === day(7) && next.repeat === "weekly" && next.est === 45 && next.notes === "Ch 3" && same(next.subs, [{ id: "x", title: "Review", done: false }]) && data.find((t) => t.id === 4005).nextId === next.id && next.earned === undefined, JSON.stringify(next));
       await A.click('[data-toggle="4005"]');
+      check("[more] un-ticking it takes back the untouched next one", (await A.ls("studyflowData")).tasks.filter((t) => t.title === "Weekly quiz").length === 1 && !("nextId" in (await A.ls("studyflowData")).tasks.find((t) => t.id === 4005)));
       await A.click('[data-toggle="4005"]');
       await A.reload();
       data = (await A.ls("studyflowData")).tasks;
@@ -942,12 +943,19 @@ async function main() {
       await A.setValue('#wiForm [name="score"]', "500");
       await A.submit("#wiForm");
       check("[class2] an impossible score is refused", /Check the score/.test(await A.text("#wiMsg")) && (await A.count("#wiRows .kv")) === 1);
+      await A.setValue('#wiForm [name="score"]', "77");
+      await A.ev("render()");
+      check("[class2] a redraw keeps what is being typed in What if", (await A.value('#wiForm [name="score"]')) === "77");
       check("[class2] nothing from What if is saved", JSON.stringify((await A.ls("studyflowData")).classes.map((x) => x.grades)) === snap && (await A.text("#gradeCards")).includes("85%"));
       await A.ev(`(() => { const s = document.querySelector("#wiClass"); s.value = "2002"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
       check("[class2] a class with no scores and no goal explains what to do", /^—/.test(await A.text("#wiNow")) && /Set a grade goal/.test(await A.text("#wiGoal")), await A.text("#wiGoal"));
       await A.reload();
       await A.nav("grades");
       check("[class2] pretend scores are gone after a reload", (await A.count("#wiRows .kv")) === 0);
+      await A.send("Emulation.setDeviceMetricsOverride", { width: 393, height: 852, deviceScaleFactor: 1, mobile: true });
+      await sleep(200);
+      check("[class2] the Grade Tracker does not scroll sideways on a phone", (await A.ev("document.documentElement.scrollWidth")) <= 393, String(await A.ev("document.documentElement.scrollWidth")));
+      await A.send("Emulation.clearDeviceMetricsOverride", {});
       if (SHOTS) { await A.shot(path.join(SHOTS, "whatif-1280.png"), 1280, 900); await A.nav("classes"); await A.click('[data-class-open="2001"]'); await A.shot(path.join(SHOTS, "class2-1280.png"), 1280, 900); await A.shot(path.join(SHOTS, "class2-393.png"), 393, 852); }
     });
 
@@ -1210,7 +1218,7 @@ async function main() {
       const T = (id, title, due, o) => ({ id, title, classId: 2001, type: "Homework", due: day(due), points: "", priority: "Medium", done: false, ...o });
       await A.fresh(NEW, { studyflowData: { v: 1, displayName: "", classes: [{ id: 2001, name: "Math", teacher: "", icon: "M", grades: [], weights: {}, credits: 1, links: [{ title: "Old textbook", url: "https://example.com/old" }] }, { id: 2002, name: "Art", teacher: "", icon: "A", grades: [], weights: {}, credits: 1 }],
         sessions: [{ id: 1, title: "Review", subject: "Math", date: day(1), time: "16:00", duration: "30 minutes", note: "" }],
-        tasks: [T(1, "Late sheet", -2), T(2, "Today sheet", 0), T(3, "Far sheet", 9), T(4, "Unit test", 6, { type: "Test" }), T(5, "Finished", -1, { done: true }), T(6, "Put away", -3, { done: true, archived: 1, wasDone: false })] },
+        tasks: [T(1, "Late sheet", -2), T(2, "Today sheet", 0), T(3, "Far sheet", 9), T(4, "Unit test", 6, { type: "Test" }), T(1005, "Finished", -1, { done: true }), T(6, "Put away", -3, { done: true, archived: 1, wasDone: false })] },
         studyflowEvents: [{ id: 9, title: "Beach day", date: day(5), start: "", end: "", note: "", type: "trip", place: "", icon: "plane", mode: "planning" }],
         studyflowFocus: { [day(-1)]: 70 } });
       check("[new] the sidebar has Resources and Achievements", (await A.texts("#nav .nav:not([hidden]) span:last-child")).join("|").includes("Flashcards|Resources") && (await A.texts("#nav .nav:not([hidden]) span:last-child")).includes("Achievements"), JSON.stringify(await A.texts("#nav .nav:not([hidden]) span:last-child")));
@@ -1248,11 +1256,18 @@ async function main() {
       check("[new] a resource can be edited in place", (await A.texts("#resGrid h3")).includes("Color wheel") && (await A.ls("studyflowResources")).length === 2);
       await A.click("#resGrid [data-res-edit]");
       await A.click("#resDelete");
-      check("[new] a deleted resource goes to Recently deleted", (await A.ls("studyflowResources")).length === 1 && (await A.ls("studyflowTrash"))[0].kind === "resource");
+      check("[new] a deleted resource leaves the page, stays in its collection marked deleted, and Recently deleted holds only a pointer", (await A.texts("#resGrid h3")).length === 1 && (await A.ls("studyflowResources")).filter((r) => r.deleted).length === 1 && (await A.ls("studyflowTrash"))[0].kind === "resource" && same(Object.keys((await A.ls("studyflowTrash"))[0].data), ["id"]));
       await A.nav("settings");
       await A.click('[data-set-tab="data"]');
       await A.click("#trashList [data-restore]");
-      check("[new] and can be restored", (await A.ls("studyflowResources")).length === 2);
+      check("[new] and can be restored", (await A.ls("studyflowResources")).filter((r) => !r.deleted).length === 2);
+      await A.nav("resources");
+      await A.click("#resGrid [data-res-edit]");
+      await A.click("#resDelete");
+      await A.ev(`localStorage.setItem("studyflowTrash", "[]")`);
+      await A.reload();
+      await A.nav("resources");
+      check("[new] a deleted resource whose pointer an older copy of the site threw away comes back", (await A.texts("#resGrid h3")).length === 2 && (await A.ls("studyflowResources")).every((r) => !r.deleted));
 
       await A.nav("achievements");
       const got = () => A.ev(`[...document.querySelectorAll("#achGrid .ach.got")].map((a) => a.dataset.ach)`);
@@ -1290,12 +1305,18 @@ async function main() {
       await A.fresh(NEW, {});
       await A.nav("assistant");
       check("[chat] a new visit starts empty", (await A.count("#chatCol .assistant-message")) === 0);
-      await A.ev(`window.fetch = () => Promise.reject(new Error("offline in the test"))`);
-      await A.setValue("#assistantInput", "What is a cell?");
-      await A.press("Enter");
-      await sleep(900);
+      await A.ev(`(() => { localStorage.setItem("studyflowGuideEngine", "cloud"); window.studyflowAccount = { idToken: async () => "t" }; window.fetch = () => Promise.reject(new Error("offline in the test")); })()`);
+      await A.ev(`void sendGuide("What is a cell?")`);
+      await sleep(1200);
       const afterFail = await A.ev(`localStorage.getItem("sfLocal.chat.school")`);
       check("[chat] a question the AI could not answer is not stored as a conversation", afterFail === "[]" || afterFail === null, String(afterFail));
+      await A.click("#chatNew");
+      await A.ev(`(() => { window.fetch = () => Promise.resolve(new Response('{"text":"A cell is "}\\n{"text":"the unit of life."}\\n{"done":true,"stop":"end_turn"}\\n')); })()`);
+      await A.ev(`void sendGuide("What is a cell?")`);
+      await sleep(1200);
+      const stored = JSON.parse((await A.ev(`localStorage.getItem("sfLocal.chat.school")`)) || "[]");
+      check("[chat] a real answer is saved with its question", stored.length === 2 && stored[0].role === "user" && /What is a cell\?/.test(stored[0].content) && same(stored[1], { role: "assistant", content: "A cell is the unit of life." }), JSON.stringify(stored) + " | " + (await A.text("#chatCol")).slice(-300));
+      await A.ev(`localStorage.removeItem("studyflowGuideEngine")`);
       await A.click("#chatNew");
       await A.ev(`(() => { guideHistory = [{ role: "user", content: "What is <b>osmosis</b>?" }, { role: "assistant", content: "Water moving across a membrane.\\n\\n**Remember:** from more water to less." }]; sfChat.save(); })()`);
       await A.reload();
@@ -2183,6 +2204,17 @@ async function main() {
           }
         }
       }
+    });
+
+    await scenario("[fresh] a new device saves nothing of its own", async () => {
+      await A.fresh(NEW);
+      for (const pg of ["dashboard", "achievements", "resources", "grades", "study", "focus", "assistant", "settings"]) await A.nav(pg);
+      await A.click("#bellOpen");
+      await A.click("#bellClose");
+      const keys = await A.ev(`Object.keys(localStorage).filter((k) => k.startsWith("studyflow")).sort()`);
+      check("[fresh] opening the pages of a new device writes only the starter data", keys.every((k) => ["studyflowData", "studyflowMode", "studyflowColors", "studyflowGames"].includes(k)), JSON.stringify(keys));
+      await A.nav("achievements");
+      check("[fresh] the starter work earns no achievement", (await A.count("#achGrid .ach.got")) === 0 && (await A.text("#achCount")) === "0 of 15 earned");
     });
 
     await scenario("[help] about, questions and a report in Settings", async () => {
