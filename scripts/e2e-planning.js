@@ -1072,6 +1072,88 @@ async function main() {
       if (SHOTS) { await A.nav("focus"); await A.shot(path.join(SHOTS, "focus2-1280.png"), 1280, 900); }
     });
 
+    await scenario("[lists] named checklists with templates, order, progress and archive", async () => {
+      await A.fresh(NEW, { studyflowMode: "planning", studyflowPlanning: { v: 1, todos: [{ id: 1, title: "Loose one", due: "", priority: "Medium", note: "", done: false }, { id: 2, title: "Loose two", due: "", priority: "Medium", note: "", done: true }] } });
+      await A.nav("checklists");
+      const heads = () => A.ev(`[...document.querySelectorAll("#checklistCards section")].map((x) => x.querySelector("h3") ? x.querySelector("h3").firstChild.textContent : "(renaming)")`);
+      const items = (k) => A.ev(`[...document.querySelectorAll('#checklistCards section[data-list="${k}"] .dd-check-title')].map((x) => x.textContent)`);
+      check("[lists] General shows a progress bar half full", (await A.ev(`(() => { const b = document.querySelector('#checklistCards section[data-list=""] .progress'); return Math.round(b.firstElementChild.getBoundingClientRect().width / b.getBoundingClientRect().width * 100); })()`)) === 50);
+      await A.submit("#listNew");
+      check("[lists] a list needs a name", same(await heads(), ["General"]));
+      await A.setValue('#listNew [name="name"]', "Camp <b>");
+      await A.ev(`document.querySelector('#listNew [name="tpl"]').value = "0"`);
+      await A.submit("#listNew");
+      const L = (await A.ls("studyflowLists")).lists[0];
+      const key = "l:" + L.id;
+      check("[lists] a new list from a template has the template's items", same(await heads(), ["General", "Camp <b>"]) && same(await items(key), ["Clothes", "Toiletries", "Chargers", "Tickets and ID", "Snacks"]) && (await A.value('#listNew [name="name"]')) === "", JSON.stringify([await heads(), await items(key)]));
+      await A.setValue(`form[data-todo-add="${key}"] input`, "Sunscreen");
+      await A.submit(`form[data-todo-add="${key}"]`);
+      const todo = (await A.ls("studyflowPlanning")).todos.find((t) => t.title === "Sunscreen");
+      check("[lists] an item added in the list belongs to it and not to General", todo.listId === L.id && !("planId" in todo) && same(await items(""), ["Loose one", "Loose two"]) && (await items(key)).length === 6, JSON.stringify(todo));
+      await A.click(`[data-todo-move="${todo.id}"][data-by="-1"]`);
+      await A.click(`[data-todo-move="${todo.id}"][data-by="-1"]`);
+      await A.reload();
+      await A.nav("checklists");
+      check("[lists] moving an item up is kept after a reload", same(await items(key), ["Clothes", "Toiletries", "Chargers", "Sunscreen", "Tickets and ID", "Snacks"]), JSON.stringify(await items(key)));
+      await A.click("#addDatedTodo");
+      check("[lists] the dated to-do form offers the named list", (await A.texts('#modalForm [name="planId"] option')).join("|") === "General|Camp <b>");
+      await A.setValue('#modalForm [name="title"]', "Book the site");
+      await A.ev(`document.querySelector('#modalForm [name="planId"]').value = ${JSON.stringify(key)}`);
+      await A.submit("#modalForm");
+      check("[lists] and adds to it", (await items(key)).includes("Book the site"));
+      await A.click('[data-list-act="rename"]');
+      await A.setValue("form[data-list-rename] input", "Camping");
+      await A.submit("form[data-list-rename]");
+      check("[lists] a list can be renamed", same(await heads(), ["General", "Camping"]));
+      await A.click('[data-list-act="template"]');
+      check("[lists] Save as template offers it for new lists", (await A.texts('#listNew [name="tpl"] option')).includes("From: Camping") && (await A.ls("studyflowLists")).templates[0].items.length === 7);
+      check("[lists] Archive is offered only when every item is done", (await A.count('[data-list-act="archive"]')) === 0);
+      await A.ev(`document.querySelectorAll('#checklistCards section[data-list="${key}"] input[type=checkbox]').forEach((c) => { if (!c.checked) c.click(); })`);
+      await sleep(100);
+      await A.ev(`document.querySelectorAll('#checklistCards section[data-list="${key}"] input[type=checkbox]').forEach((c) => { if (!c.checked) c.click(); })`);
+      for (let i = 0; i < 8 && (await A.count('[data-list-act="archive"]')) === 0; i++) await A.ev(`(() => { const c = [...document.querySelectorAll('#checklistCards section[data-list="${key}"] input[type=checkbox]')].find((c) => !c.checked); if (c) c.click(); })()`);
+      await A.click('[data-list-act="archive"]');
+      check("[lists] an archived list leaves the page and waits under Archived lists", same(await heads(), ["General"]) && /Archived lists \(1\)/.test(await A.text("#listArchived")) && /Camping · 7 items/.test(await A.ev(`document.querySelector("#listArchived").textContent`)), await A.text("#listArchived"));
+      await A.click("#listArchived summary");
+      await A.click('[data-list-act="unarchive"]');
+      check("[lists] Unarchive brings it back with its items", same(await heads(), ["General", "Camping"]) && (await items(key)).length === 7);
+      if (SHOTS) { await A.shot(path.join(SHOTS, "lists-1280.png"), 1280, 900); await A.shot(path.join(SHOTS, "lists-393.png"), 393, 852); }
+      await A.click('[data-list-act="delete"]');
+      check("[lists] deleting a list keeps its items, in General", same(await heads(), ["General"]) && (await items("")).length === 9 && (await A.ls("studyflowPlanning")).todos.every((t) => !("listId" in t)) && (await A.ls("studyflowLists")).lists.length === 0, JSON.stringify(await items("")));
+      const old = await A.ev(`(() => { const p = JSON.parse(localStorage.getItem("studyflowPlanning")); p.todos.push({ id: 999, title: "Orphan", due: "", priority: "Medium", note: "", done: false, listId: "gone" }); localStorage.setItem("studyflowPlanning", JSON.stringify(p)); return true; })()`);
+      await A.reload();
+      await A.nav("checklists");
+      check("[lists] an item whose list is gone shows in General instead of nowhere", old && (await items("")).includes("Orphan"));
+    });
+
+    await scenario("[cats] plans can have a category of your own", async () => {
+      await A.fresh(NEW, { studyflowMode: "planning", studyflowEvents: [{ id: 1, title: "Beach", date: "", start: "", end: "", note: "", type: "trip", place: "", icon: "plane", mode: "planning" }, { id: 2, title: "Run 5k", date: "", start: "", end: "", note: "", type: "other", place: "", icon: "star", mode: "planning", cat: "Goal" }] });
+      await A.nav("plan");
+      const chips = () => A.texts("#planFilter button");
+      const shown = () => A.texts("#planGrid .dd-plan-title");
+      check("[cats] a category in use becomes a filter after the four types", same(await chips(), ["All plans", "Vacations", "Events", "Outings", "Other", "Goal"]), JSON.stringify(await chips()));
+      await A.click('[data-plan-type="cat:Goal"]');
+      check("[cats] the filter shows only that category, and the card names it", same(await shown(), ["Run 5k"]) && (await A.text("#planGrid .dd-cat")) === "Goal", JSON.stringify(await shown()));
+      await A.click('[data-plan-type="all"]');
+      await A.click("#addPlan");
+      check("[cats] the form suggests Goal and categories already used", same(await A.ev(`[...document.querySelectorAll("#planCats option")].map((o) => o.value)`), ["Goal"]));
+      await A.setValue('#modalForm [name="title"]', "Gran's 80th");
+      await A.setValue('#modalForm [name="cat"]', "Family <3");
+      await A.submit("#modalForm");
+      const saved = (await A.ls("studyflowEvents")).find((e) => e.title === "Gran's 80th");
+      check("[cats] a new category is saved on the plan and the type stays one an older build knows", saved.cat === "Family <3" && ["trip", "event", "outing", "other"].includes(saved.type) && (await chips()).includes("Family <3"), JSON.stringify(saved));
+      await A.ev(`(() => { const e = JSON.parse(localStorage.getItem("studyflowEvents")); const p = e.find((x) => x.id === 2); Object.assign(p, { title: "Run 5k!", type: "other" }); localStorage.setItem("studyflowEvents", JSON.stringify(e)); })()`);
+      await A.reload();
+      await A.nav("plan");
+      check("[cats] an edit that only knows the old fields keeps the category", (await A.ls("studyflowEvents")).find((e) => e.id === 2).cat === "Goal" && (await chips()).includes("Goal"));
+      await A.click('[data-plan-type="cat:Goal"]');
+      await A.click('#planGrid [data-plan-open="2"] .dd-plan-title');
+      await A.click("#planModal [data-plan-edit]");
+      await A.setValue('#modalForm [name="cat"]', "");
+      await A.submit("#modalForm");
+      check("[cats] clearing the category removes it, its filter, and falls back to all plans", !("cat" in (await A.ls("studyflowEvents")).find((e) => e.id === 2)) && !(await chips()).includes("Goal") && (await shown()).length === 3, JSON.stringify([await chips(), await shown()]));
+    });
+
     await scenario("[notes] a Notes page by class and topic", async () => {
       await A.fresh(NEW, { studyflowData: { v: 1, displayName: "", sessions: [], classes: [{ id: 2001, name: "Math", teacher: "", icon: "M", grades: [], weights: {}, credits: 1, color: "#8b6fe0" }, { id: 2002, name: "Art", teacher: "", icon: "A", grades: [], weights: {}, credits: 1 }], tasks: [] } });
       check("[notes] nothing is saved before the first note", (await A.ev(`localStorage.getItem("studyflowNotes")`)) === null);
@@ -2014,7 +2096,7 @@ async function main() {
       await A.fresh(NEW, seedV1);
       await A.nav("plan");
       await A.click("#addPlan");
-      check("[2] plan form has the DayDream fields", same(await A.ev(`[...document.querySelectorAll("#modalFields [name]")].map((i) => i.name)`), ["title", "type", "date", "start", "end", "place", "note", "icon"]), JSON.stringify(await A.ev(`[...document.querySelectorAll("#modalFields [name]")].map((i) => i.name)`)));
+      check("[2] plan form has the DayDream fields", same(await A.ev(`[...document.querySelectorAll("#modalFields [name]")].map((i) => i.name)`), ["title", "type", "date", "start", "end", "place", "cat", "note", "icon"]), JSON.stringify(await A.ev(`[...document.querySelectorAll("#modalFields [name]")].map((i) => i.name)`)));
       await A.setValue('#modalForm [name="title"]', "<b>Ski trip</b>");
       await A.setValue('#modalForm [name="type"]', "event");
       check("[2] icon follows the type default", (await A.value('#modalForm [name="icon"]')) === "balloon");
